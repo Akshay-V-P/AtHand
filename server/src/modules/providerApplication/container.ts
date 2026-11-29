@@ -28,6 +28,7 @@ import { createProviderSchema } from "./presentation/validators/createProvider.s
 import { uploadDocumentSchema } from "./presentation/validators/uploadDocument.schema"
 import { updateProviderDraftSchema } from "./presentation/validators/uploadProviderDraft.schema"
 import { UserRepository } from "../auth/infrastructure/database/repositories/UserRepository"
+import { eventBus } from "../../shared/events"
 
 const providerRepository = new ProviderRepository()
 const documentRepository = new ProviderDocumentRepository()
@@ -38,7 +39,7 @@ const userRepository = new UserRepository()
 const s3UploadUrlService = new S3UploadUrlService(s3client)
 
 
-const createProviderUsecase = new CreateProviderUsecase(providerRepository, providerDraftRepository, userRepository)
+const createProviderUsecase = new CreateProviderUsecase(providerRepository, providerDraftRepository, userRepository, eventBus)
 const uploadDocumentUsecase = new UploadDocumentUsecase(documentRepository, providerRepository)
 const uploadBusinessDetailsUsecase = new UploadBusinessDetailsDraftUsecase(providerDraftRepository, providerRepository, documentRepository)
 const createUploadUrlUsecase = new CreateFileUploadUrlUsecase(s3UploadUrlService)

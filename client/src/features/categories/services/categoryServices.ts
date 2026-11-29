@@ -80,6 +80,11 @@ export interface ProviderReviewItem {
     customerName: string;
     customerPhotoUrl: string | null;
     serviceTitle?: string;
+    reply?: {
+        message: string;
+        repliedAt: string;
+        updatedAt?: string;
+    };
 }
 
 export interface OtherProviderSummary {

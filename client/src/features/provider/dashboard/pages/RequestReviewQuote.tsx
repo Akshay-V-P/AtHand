@@ -6,6 +6,7 @@ import { providerServiceApi } from '../api/providerServiceApi';
 import { quoteApi } from '../api/quoteApi';
 import { useAppSelector } from '../../../../hooks/storeHook';
 import PresignedImage from '../../../../shared/components/PresignedImage';
+import { useRealtimeEvents } from '@/shared/hooks/useRealtimeEvents';
 
 export default function RequestReviewQuote() {
     const { id } = useParams();
@@ -26,30 +27,58 @@ export default function RequestReviewQuote() {
     const [submitting, setSubmitting] = useState(false);
     const [success, setSuccess] = useState(false);
 
+    const loadProviderQuote = async (syncFormFields = true) => {
+        if (!providerId || !id) return;
+        try {
+            const res = await quoteApi.getProviderQuotes(providerId, 1, 1000);
+            const quotes = res.data?.data?.data || [];
+            const eq = quotes.find((q: any) => {
+                const qReqId = q.requestId?._id || q.requestId?.id || q.requestId;
+                return String(qReqId) === String(id);
+            });
+            if (eq) {
+                setExistingQuote(eq);
+                if (syncFormFields) {
+                    setLaborCost(eq.laborCost.toString());
+                    setPartsCost(eq.partsCost.toString());
+                    setDuration(eq.estimatedRepairTime);
+                    setNotes(eq.technicalNotes);
+                    setIncludeWarranty(eq.includeWarrenty);
+                }
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
     useEffect(() => {
         if (id) {
             fetchRequestDetails();
         }
         if (providerId) {
-            quoteApi.getProviderQuotes(providerId, 1, 1000)
-                .then(res => {
-                    const quotes = res.data?.data?.data || [];
-                    const eq = quotes.find((q: any) => {
-                        const qReqId = q.requestId?._id || q.requestId?.id || q.requestId;
-                        return String(qReqId) === String(id);
-                    });
-                    if (eq) {
-                        setExistingQuote(eq);
-                        setLaborCost(eq.laborCost.toString());
-                        setPartsCost(eq.partsCost.toString());
-                        setDuration(eq.estimatedRepairTime);
-                        setNotes(eq.technicalNotes);
-                        setIncludeWarranty(eq.includeWarrenty);
-                    }
-                })
-                .catch(console.error);
+            void loadProviderQuote(true);
         }
     }, [id, providerId]);
+
+    const syncRequestAndQuote = () => {
+        if (id) {
+            void fetchRequestDetails(true);
+        }
+        if (providerId) {
+            void loadProviderQuote(false);
+        }
+    };
+
+    useRealtimeEvents(
+        ['service-request:sync', 'quote:sync', 'order:sync'],
+        (payload) => {
+            if (!payload.requestId || payload.requestId === id) {
+                syncRequestAndQuote();
+            }
+        },
+        syncRequestAndQuote,
+        Boolean(id)
+    );
 
     useEffect(() => {
         const lC = parseFloat(laborCost) || 0;
@@ -75,20 +104,22 @@ export default function RequestReviewQuote() {
     const totalCommissionAmount = Math.round((partsCommissionAmount + labourCommissionAmount) * 100) / 100;
     const expectedProviderEarnings = Math.round((totalVal - totalCommissionAmount) * 100) / 100;
 
-    const fetchRequestDetails = async () => {
+    const fetchRequestDetails = async (silent = false) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             if (id) {
                 const res = await providerServiceApi.getServiceRequestById(id)
                 setRequestData(res.data);
-            } else {
+            } else if (!silent) {
                 throw new Error("Unable to fetch details")
             }
         } catch (error: any) {
             console.error(error);
-            toast.error(error.message || 'Failed to load request details');
+            if (!silent) {
+                toast.error(error.message || 'Failed to load request details');
+            }
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
 

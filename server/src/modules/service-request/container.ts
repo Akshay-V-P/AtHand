@@ -15,13 +15,14 @@ import { GetServiceRequestsController } from "./presentation/controllers/GetServ
 import { GetNearbyServiceRequestsController } from "./presentation/controllers/GetNearbyServiceRequestsController";
 
 import { createServiceRequestRoutes } from "./presentation/routes/serviceRequestRoutes";
+import { eventBus } from "../../shared/events";
 
 const serviceRequestRepository = new ServiceRequestRepository();
 const providerRepository = new ProviderRepository();
 
-const createServiceRequestUseCase = new CreateServiceRequestUseCase(serviceRequestRepository, providerRepository);
-const updateServiceRequestUseCase = new UpdateServiceRequestUseCase(serviceRequestRepository);
-const cancelServiceRequestUseCase = new CancelServiceRequestUseCase(serviceRequestRepository);
+const createServiceRequestUseCase = new CreateServiceRequestUseCase(serviceRequestRepository, providerRepository, eventBus);
+const updateServiceRequestUseCase = new UpdateServiceRequestUseCase(serviceRequestRepository, eventBus);
+const cancelServiceRequestUseCase = new CancelServiceRequestUseCase(serviceRequestRepository, eventBus);
 const getServiceRequestUseCase = new GetServiceRequestUseCase(serviceRequestRepository, providerRepository);
 const getUserServiceRequestsUseCase = new GetUserServiceRequestsUseCase(serviceRequestRepository);
 const getNearbyServiceRequestsUseCase = new GetNearbyServiceRequestsUseCase(serviceRequestRepository, providerRepository);

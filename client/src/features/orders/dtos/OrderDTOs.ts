@@ -86,10 +86,61 @@ export interface IPaymentDetails {
     transactionReference?: string;
 }
 
+export interface IOrderReviewReply {
+    message: string;
+    repliedAt: string | Date;
+    updatedAt?: string | Date;
+}
+
 export interface IOrderReview {
     rating: number;
     comment?: string;
     reviewedAt?: string | Date;
+    reply?: IOrderReviewReply;
+}
+
+export type ProviderReviewFilter = 'all' | 'unreplied' | 'five_star' | 'low_rated';
+
+export interface ProviderManagedReviewItem {
+    orderId: string;
+    orderNumber: string;
+    rating: number;
+    comment: string;
+    reviewedAt: string;
+    customerName: string;
+    customerPhotoUrl: string | null;
+    serviceTitle: string;
+    categoryId?: string;
+    categoryName?: string;
+    reply?: {
+        message: string;
+        repliedAt: string;
+        updatedAt?: string;
+    };
+}
+
+export interface ProviderReviewsStats {
+    averageRating: number;
+    totalReviews: number;
+    unrepliedCount: number;
+    repliedCount: number;
+    responseRate: number;
+    avgResponseTimeHours: number | null;
+    ratingBreakdown: Array<{
+        stars: number;
+        count: number;
+        percentage: number;
+    }>;
+}
+
+export interface ProviderReviewsResponse {
+    items: ProviderManagedReviewItem[];
+    totalItems: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    stats: ProviderReviewsStats;
+    categories: Array<{ id: string; name: string }>;
 }
 
 export interface Order {

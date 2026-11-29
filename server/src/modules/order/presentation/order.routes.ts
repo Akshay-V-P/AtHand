@@ -14,6 +14,7 @@ export const createOrderRoutes = (controller: OrderController, authMiddleware: A
     // Order queries
     router.get('/customer/orders', controller.getCustomerOrders);
     router.get('/provider/orders', controller.getProviderOrders);
+    router.get('/provider/reviews', controller.getProviderReviews);
     router.get('/by-request/:requestId', controller.getOrderByRequestId);
     router.get('/:id', controller.getOrderById);
 
@@ -24,6 +25,8 @@ export const createOrderRoutes = (controller: OrderController, authMiddleware: A
     router.patch('/:id/complete', controller.completeRepair);
     router.post('/:id/payment', controller.processPayment);
     router.post('/:id/review', controller.submitReview);
+    router.post('/:id/review/reply', controller.replyToReview);
+    router.patch('/:id/review/reply', controller.replyToReview);
 
     return router;
 };

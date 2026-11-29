@@ -22,7 +22,11 @@ export class SocketAuthMiddleware{
                 })
             );
 
-            const token = cookies.accessToken
+            const authContext = socket.handshake.auth?.context;
+            const token =
+                authContext === "ADMIN"
+                    ? cookies.adminAccessToken || cookies.accessToken
+                    : cookies.accessToken || cookies.adminAccessToken;
 
             if (!token) {
                 return next(new Error("Access token missing"))

@@ -40,6 +40,7 @@ import { resolveMultipleDisplayUrls } from '@/services/imageService';
 import PresignedImage from '@/shared/components/PresignedImage';
 import { Modal } from "@/shared/components/Modal";
 import { useAppSelector } from '@/hooks/storeHook';
+import { useRealtimeEvents } from '@/shared/hooks/useRealtimeEvents';
 import { paymentApi } from '@/features/payment/api/paymentApi';
 import { loadRazorpayScript } from '@/features/payment/utils/loadRazorpay';
 import type { RazorpayCheckoutOptions } from '@/features/payment/dtos/PaymentDTOs';
@@ -192,17 +193,17 @@ const ServiceRequestDetailPage = () => {
     const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
     // Fetch Request, Order & Quotes
-    const loadDetails = async () => {
+    const loadDetails = async (silent = false) => {
         if (!id) return;
         try {
-            setIsLoading(true);
+            if (!silent) setIsLoading(true);
             const reqRes = await serviceRequestApi.getRequest(id);
             if (reqRes.data.success) {
                 const reqData = reqRes.data.data;
                 setRequest(reqData);
 
                 // Fetch media URLs
-                if (reqData.media && reqData.media.length > 0) {
+                if (!silent && reqData.media && reqData.media.length > 0) {
                     try {
                         const urls = await resolveMultipleDisplayUrls(reqData.media);
                         setMediaUrls(urls);
@@ -261,16 +262,38 @@ const ServiceRequestDetailPage = () => {
                 }
             }
         } catch (error: any) {
-            toast.error(error.message || 'Failed to fetch request details');
-            navigate('/service-requests');
+            if (!silent) {
+                toast.error(error.message || 'Failed to fetch request details');
+                navigate('/service-requests');
+            }
         } finally {
-            setIsLoading(false);
+            if (!silent) setIsLoading(false);
         }
     };
 
     useEffect(() => {
         loadDetails();
     }, [id]);
+
+    useRealtimeEvents(
+        ['service-request:sync', 'quote:sync', 'order:sync'],
+        (payload) => {
+            const currentOrderId = order?.id || order?._id;
+            const matchesRequest = payload.requestId && payload.requestId === id;
+            const matchesOrder = payload.orderId && currentOrderId && payload.orderId === currentOrderId;
+
+            if (matchesRequest || matchesOrder) {
+                void loadDetails(true);
+                if (payload.status === 'COMPLETED') {
+                    void queryClient.invalidateQueries({ queryKey: walletQueryKeys.all });
+                }
+            }
+        },
+        () => {
+            void loadDetails(true);
+        },
+        Boolean(id)
+    );
 
     const toggleQuoteExpand = (quoteId: string) => {
         setExpandedQuotes(prev => ({
@@ -1274,12 +1297,7 @@ const ServiceRequestDetailPage = () => {
                                                             <td className="py-2.5 text-right font-semibold">₹{item.amount.toLocaleString()}</td>
                                                         </tr>
                                                     ))}
-                                                    {hasItemizedEstimate && laborFee > 0 && (
-                                                        <tr className="text-gray-800">
-                                                            <td className="py-2.5 font-medium">Labor & Workmanship Fee</td>
-                                                            <td className="py-2.5 text-right font-semibold">₹{laborFee.toLocaleString()}</td>
-                                                        </tr>
-                                                    )}
+                                                    
                                                     {hasItemizedEstimate && otherCharges > 0 && (
                                                         <tr className="text-gray-800">
                                                             <td className="py-2.5 font-medium">Other Charges</td>
@@ -1395,6 +1413,16 @@ const ServiceRequestDetailPage = () => {
                                                         </div>
                                                         {order.review.comment && (
                                                             <p className="text-xs text-gray-600 italic">"{order.review.comment}"</p>
+                                                        )}
+                                                        {order.review.reply?.message && (
+                                                            <div className="mt-2 bg-white/90 border border-emerald-200/80 rounded-lg p-2.5">
+                                                                <span className="text-[11px] font-bold text-indigo-800 block">
+                                                                    Provider Response:
+                                                                </span>
+                                                                <p className="text-xs text-gray-700 italic mt-0.5">
+                                                                    "{order.review.reply.message}"
+                                                                </p>
+                                                            </div>
                                                         )}
                                                     </div>
                                                 ) : (

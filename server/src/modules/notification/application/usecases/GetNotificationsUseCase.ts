@@ -20,7 +20,7 @@ export class GetNotificationsUseCase {
 
     const [paginated, unreadCount] = await Promise.all([
       this.repository.findPaginatedByRecipientId(input),
-      this.repository.countUnreadByRecipientId(input.recipientId),
+      this.repository.countUnreadByRecipientId(input.recipientId, input.recipientRole),
     ]);
 
     return {

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { orderApi } from '@/features/orders/api/orderApi';
 import type { Order, OrderStatus, WorkStage } from '@/features/orders/dtos/OrderDTOs';
 import { useAppSelector } from '@/hooks/storeHook';
+import { useRealtimeEvents } from '@/shared/hooks/useRealtimeEvents';
 import {
     Wrench,
     MapPin,
@@ -23,24 +24,36 @@ export default function ActiveRepairs() {
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [searchQuery, setSearchQuery] = useState('');
 
-    const fetchOrders = async () => {
+    const fetchOrders = async (silent = false) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const res = await orderApi.getProviderOrders(providerId || undefined);
             if (res.data.success && res.data.data) {
                 setOrders(res.data.data.items || []);
             }
         } catch (error: any) {
             console.error('Failed to load orders', error);
-            toast.error(error.response?.data?.message || 'Failed to fetch provider orders');
+            if (!silent) {
+                toast.error(error.response?.data?.message || 'Failed to fetch provider orders');
+            }
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
 
     useEffect(() => {
         fetchOrders();
     }, [providerId]);
+
+    useRealtimeEvents(
+        ['order:sync'],
+        () => {
+            void fetchOrders(true);
+        },
+        () => {
+            void fetchOrders(true);
+        }
+    );
 
     const getStatusBadge = (status: OrderStatus | string) => {
         const map: Record<string, { label: string; bg: string; text: string }> = {
@@ -145,7 +158,7 @@ export default function ActiveRepairs() {
                 </div>
 
                 <button
-                    onClick={fetchOrders}
+                    onClick={() => fetchOrders()}
                     disabled={loading}
                     className="p-2.5 bg-white border border-gray-200 text-gray-600 hover:text-black rounded-xl shadow-2xs hover:bg-gray-50 transition-all flex items-center gap-2 text-xs font-semibold self-start sm:self-auto cursor-pointer"
                 >

@@ -9,10 +9,15 @@ export class AuthMiddleware{
     ) { }
     
     execute = (req: Request, res: Response, next: NextFunction):void => {
-        let token = req.cookies.accessToken
-        if (req.body?.context == "ADMIN") {
-            token = req.cookies.adminAccessToken
-        }
+        const isAdminContext =
+            req.body?.context === "ADMIN" ||
+            req.query?.context === "ADMIN" ||
+            req.query?.role === "ADMIN" ||
+            req.headers["x-auth-context"] === "ADMIN";
+
+        const token = isAdminContext
+            ? req.cookies.adminAccessToken
+            : req.cookies.accessToken;
 
 
         if (!token) {

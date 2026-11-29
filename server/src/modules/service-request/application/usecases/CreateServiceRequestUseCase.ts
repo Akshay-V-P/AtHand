@@ -5,11 +5,16 @@ import { IProviderRepository } from "../../../provider/domain/repositories/IProv
 import { NotFoundError } from "../../../../shared/errors/NotFoundError";
 import { BadRequestError } from "../../../../shared/errors/BadRequestError";
 import { ProviderStatus } from "../../../provider/domain/enums/ProviderStatus";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { ServiceRequestSyncEvent } from "../../../../shared/events/EventPayloads";
+import { resolveServiceRequestAudienceUserIds } from "../../../order/application/utils/orderActorHelpers";
 
 export class CreateServiceRequestUseCase {
     constructor(
         private serviceRequestRepository: IServiceRequestRepository,
-        private providerRepository: IProviderRepository
+        private providerRepository: IProviderRepository,
+        private readonly eventBus?: IEventBus
     ) { }
 
     async execute(dto: CreateServiceRequestDTO): Promise<ServiceRequest> {
@@ -71,6 +76,21 @@ export class CreateServiceRequestUseCase {
             dto.providerServiceId
         );
 
-        return await this.serviceRequestRepository.save(serviceRequest);
+        const saved = await this.serviceRequestRepository.save(serviceRequest);
+
+        if (saved.id) {
+            const userIds = await resolveServiceRequestAudienceUserIds(saved);
+            this.eventBus?.publish<ServiceRequestSyncEvent>(
+                EVENT_TYPES.SERVICE_REQUEST_SYNC,
+                {
+                    userIds,
+                    action: "CREATED",
+                    requestId: saved.id,
+                    status: saved.status,
+                }
+            );
+        }
+
+        return saved;
     }
 }

@@ -7,6 +7,9 @@ import { CustomerEstimateDecisionUseCase } from "../../application/usecases/Cust
 import { CompleteRepairUseCase } from "../../application/usecases/CompleteRepairUseCase";
 import { ProcessOrderPaymentUseCase } from "../../application/usecases/ProcessOrderPaymentUseCase";
 import { SubmitOrderReviewUseCase } from "../../application/usecases/SubmitOrderReviewUseCase";
+import { GetProviderReviewsUseCase } from "../../application/usecases/GetProviderReviewsUseCase";
+import { ReplyToOrderReviewUseCase } from "../../application/usecases/ReplyToOrderReviewUseCase";
+import { ProviderReviewFilter } from "../../infrastructure/database/repositories/OrderRepository";
 import { ResponseHandler } from "../../../../shared/presentation/ResponseHandler";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
 import { AppError } from "../../../../shared/errors/AppError";
@@ -20,7 +23,9 @@ export class OrderController {
         private customerEstimateDecisionUseCase: CustomerEstimateDecisionUseCase,
         private completeRepairUseCase: CompleteRepairUseCase,
         private processOrderPaymentUseCase: ProcessOrderPaymentUseCase,
-        private submitOrderReviewUseCase: SubmitOrderReviewUseCase
+        private submitOrderReviewUseCase: SubmitOrderReviewUseCase,
+        private getProviderReviewsUseCase: GetProviderReviewsUseCase,
+        private replyToOrderReviewUseCase: ReplyToOrderReviewUseCase
     ) { }
 
     acceptQuote = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -235,6 +240,56 @@ export class OrderController {
             });
 
             ResponseHandler.success(res, HttpStatus.OK, "Review submitted successfully", order);
+        } catch (error: any) {
+            next(error);
+        }
+    };
+
+    getProviderReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const providerId = (req.query.providerId as string) || req.user?.id;
+            if (!providerId) throw new AppError("Provider identifier required", HttpStatus.BAD_REQUEST);
+
+            const page = parseInt(req.query.page as string, 10) || 1;
+            const limit = parseInt(req.query.limit as string, 10) || 10;
+            const rawFilter = String(req.query.filter || "all");
+            const validFilters: ProviderReviewFilter[] = ["all", "unreplied", "five_star", "low_rated"];
+            const filter: ProviderReviewFilter = validFilters.includes(rawFilter as ProviderReviewFilter)
+                ? (rawFilter as ProviderReviewFilter)
+                : "all";
+            const categoryId = req.query.categoryId ? String(req.query.categoryId) : undefined;
+
+            const result = await this.getProviderReviewsUseCase.execute({
+                providerId,
+                page,
+                limit,
+                filter,
+                categoryId,
+            });
+
+            ResponseHandler.success(res, HttpStatus.OK, "Provider reviews retrieved successfully", result);
+        } catch (error: any) {
+            next(error);
+        }
+    };
+
+    replyToReview = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const providerUserId = req.user?.id;
+            if (!providerUserId) throw new AppError("Unauthorized", HttpStatus.UNAUTHORIZED);
+
+            const { message } = req.body;
+            if (!message || !String(message).trim()) {
+                throw new AppError("Reply message is required", HttpStatus.BAD_REQUEST);
+            }
+
+            const order = await this.replyToOrderReviewUseCase.execute({
+                orderId: req.params.id as string,
+                providerUserId,
+                message: String(message),
+            });
+
+            ResponseHandler.success(res, HttpStatus.OK, "Review reply saved successfully", order);
         } catch (error: any) {
             next(error);
         }

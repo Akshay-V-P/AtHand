@@ -7,24 +7,29 @@ import { CustomerEstimateDecisionUseCase } from "./application/usecases/Customer
 import { CompleteRepairUseCase } from "./application/usecases/CompleteRepairUseCase";
 import { ProcessOrderPaymentUseCase } from "./application/usecases/ProcessOrderPaymentUseCase";
 import { SubmitOrderReviewUseCase } from "./application/usecases/SubmitOrderReviewUseCase";
+import { GetProviderReviewsUseCase } from "./application/usecases/GetProviderReviewsUseCase";
+import { ReplyToOrderReviewUseCase } from "./application/usecases/ReplyToOrderReviewUseCase";
 import { OrderController } from "./presentation/controllers/OrderController";
 import { createOrderRoutes } from "./presentation/order.routes";
 import { authMiddleware } from "../auth/container";
 import { QuoteRepository } from "../quote/infrastructure/database/repositories/QuoteRepository";
 import { ServiceRequestRepository } from "../service-request/infrastructure/database/repositories/ServiceRequestRepository";
+import { eventBus } from "../../shared/events";
 
 const orderRepository = new OrderRepository();
 const quoteRepository = new QuoteRepository();
 const serviceRequestRepository = new ServiceRequestRepository();
 
-const createOrderUseCase = new CreateOrderUseCase(orderRepository, quoteRepository, serviceRequestRepository);
+const createOrderUseCase = new CreateOrderUseCase(orderRepository, quoteRepository, serviceRequestRepository, eventBus);
 const getOrderUseCase = new GetOrderUseCase(orderRepository);
-const submitDiagnosisUseCase = new SubmitDiagnosisUseCase(orderRepository);
-const submitRepairEstimateUseCase = new SubmitRepairEstimateUseCase(orderRepository);
-const customerEstimateDecisionUseCase = new CustomerEstimateDecisionUseCase(orderRepository, serviceRequestRepository);
-const completeRepairUseCase = new CompleteRepairUseCase(orderRepository);
-const processOrderPaymentUseCase = new ProcessOrderPaymentUseCase(orderRepository, serviceRequestRepository);
-const submitOrderReviewUseCase = new SubmitOrderReviewUseCase(orderRepository);
+const submitDiagnosisUseCase = new SubmitDiagnosisUseCase(orderRepository, eventBus);
+const submitRepairEstimateUseCase = new SubmitRepairEstimateUseCase(orderRepository, eventBus);
+const customerEstimateDecisionUseCase = new CustomerEstimateDecisionUseCase(orderRepository, serviceRequestRepository, eventBus);
+const completeRepairUseCase = new CompleteRepairUseCase(orderRepository, eventBus);
+const processOrderPaymentUseCase = new ProcessOrderPaymentUseCase(orderRepository, serviceRequestRepository, eventBus);
+const submitOrderReviewUseCase = new SubmitOrderReviewUseCase(orderRepository, eventBus);
+const getProviderReviewsUseCase = new GetProviderReviewsUseCase(orderRepository);
+const replyToOrderReviewUseCase = new ReplyToOrderReviewUseCase(orderRepository, eventBus);
 
 const orderController = new OrderController(
     createOrderUseCase,
@@ -34,7 +39,9 @@ const orderController = new OrderController(
     customerEstimateDecisionUseCase,
     completeRepairUseCase,
     processOrderPaymentUseCase,
-    submitOrderReviewUseCase
+    submitOrderReviewUseCase,
+    getProviderReviewsUseCase,
+    replyToOrderReviewUseCase
 );
 
 export { orderRepository, processOrderPaymentUseCase };

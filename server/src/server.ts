@@ -4,6 +4,8 @@ import { connectDB } from "./config/database"
 import { connectRedis } from "./config/redis"
 import { createServer } from 'http'
 import { createRealtimeInfrastructure } from './shared/infrastructure/services/realtime'
+import { RealtimeSyncListener } from './shared/infrastructure/services/realtime/RealtimeSyncListener'
+import { eventBus } from './shared/events'
 import { initalizeNotificationModule } from './modules/notification/container'
 
 const PORT = process.env.PORT || 5000
@@ -19,6 +21,7 @@ async function startServer() {
         const realtime = createRealtimeInfrastructure(httpServer)
 
         initalizeNotificationModule(realtime.gateway)
+        new RealtimeSyncListener(eventBus, realtime.gateway).register()
 
         httpServer.listen(PORT, ()=> console.log("Server listening to port: ", PORT))
     } catch (error) {

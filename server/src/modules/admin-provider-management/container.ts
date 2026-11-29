@@ -25,6 +25,7 @@ import { GetProviderServicesController } from "./presentation/controllers/servic
 import { UnblockProviderServiceController } from "./presentation/controllers/serviceControllers/UnblockProviderServiceController";
 import { UpdateProviderServiceController } from "./presentation/controllers/serviceControllers/UpdateProviderServiceController";
 import { createAdminProviderManageRoutes } from "./presentation/routes/adminProvManage.routes";
+import { eventBus } from "../../shared/events";
 
 const providerRepository = new ProviderRepository();
 const documentRepository = new ProviderDocumentRepository();
@@ -37,7 +38,7 @@ const fetchProvidersUsecase = new FetchProvidersUsecase(providerRepository);
 const getProviderUsecase = new GetProviderUsecase(providerRepository);
 const getDocumentsUsecase = new GetDocumentsUsecase(documentRepository);
 const updateDocumentUsecase = new UpdateDocumentUsecase(documentRepository, providerRepository, providerDraftRepository);
-const updateProviderStatusUsecase = new UpdateProviderStatusUsecase(providerRepository, documentRepository, walletRepository);
+const updateProviderStatusUsecase = new UpdateProviderStatusUsecase(providerRepository, documentRepository, walletRepository, eventBus);
 
 const updateProviderUsecase = new UpdateProviderUsecase(providerRepository);
 

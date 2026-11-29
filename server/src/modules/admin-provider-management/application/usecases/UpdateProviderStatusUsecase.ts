@@ -9,12 +9,17 @@ import { IProviderRepository } from "../../../provider/domain/repositories/IProv
 import { UpdateProviderStatusDTO } from "../dtos/UpdateProviderStatusDTO";
 import { IWalletRepository } from "../../../wallet/domain/repositories/IWalletRepository";
 import { WalletStatus, WalletType } from "../../../wallet/domain/entities/Wallet";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { OrderStatusEvent } from "../../../../shared/events/EventPayloads";
+import { UserRole } from "../../../auth/domain/enum/UserRole";
 
 export class UpdateProviderStatusUsecase implements IUsecase<UpdateProviderStatusDTO, Provider>{
     constructor(
         private readonly providerRepository: IProviderRepository,
         private readonly documentRepository: IProviderDocumentRepository,
         private readonly walletRepository?: IWalletRepository,
+        private readonly eventBus?: IEventBus,
     ) { }
     
     async execute(data: UpdateProviderStatusDTO): Promise<Provider> {
@@ -47,6 +52,30 @@ export class UpdateProviderStatusUsecase implements IUsecase<UpdateProviderStatu
                 status: WalletStatus.ACTIVE,
                 type: WalletType.PROVIDER,
             });
+        }
+
+        if (updatedProvider.userId) {
+            const statusLabel = isApprovedStatus
+                ? "approved"
+                : data.status === ProviderStatus.BLOCKED
+                ? "suspended"
+                : String(data.status).toLowerCase();
+
+            this.eventBus?.publish<OrderStatusEvent>(
+                EVENT_TYPES.ORDER_STATUS_EVENT,
+                {
+                    userId: updatedProvider.userId.toString(),
+                    recipientRole: UserRole.PROVIDER,
+                    type: "PROVIDER_STATUS_UPDATED",
+                    status: statusLabel,
+                    title: "Provider account status updated",
+                    message: `Your provider account (${updatedProvider.businessName}) has been ${statusLabel}.`,
+                    data: {
+                        providerId: updatedProvider.id,
+                        status: updatedProvider.status,
+                    },
+                }
+            );
         }
         
         return updatedProvider

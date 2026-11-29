@@ -4,9 +4,17 @@ import { OrderStatus } from "../../domain/enums/OrderStatus";
 import { AppError } from "../../../../shared/errors/AppError";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
 import ProviderModel from "../../../provider/infrastructure/database/models/ProviderModel";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { OrderStatusEvent } from "../../../../shared/events/EventPayloads";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { UserRole } from "../../../auth/domain/enum/UserRole";
+import { extractEntityId, publishOrderSync } from "../utils/orderActorHelpers";
 
 export class SubmitRepairEstimateUseCase {
-    constructor(private orderRepository: OrderRepository) { }
+    constructor(
+        private orderRepository: OrderRepository,
+        private readonly eventBus:IEventBus,
+    ) { }
 
     async execute(data: {
         orderId: string;
@@ -64,6 +72,24 @@ export class SubmitRepairEstimateUseCase {
 
         const updated = await this.orderRepository.update(data.orderId, updates);
         if (!updated) throw new AppError("Failed to submit estimate", HttpStatus.INTERNAL_SERVER_ERROR);
+
+        const customerUserId = extractEntityId(updated.customerId);
+
+        if (customerUserId) {
+            this.eventBus.publish<OrderStatusEvent>(
+                EVENT_TYPES.ORDER_STATUS_EVENT,
+                {
+                    status: "Estimate updated",
+                    orderNumber: updated.orderNumber,
+                    userId: customerUserId,
+                    recipientRole: UserRole.USER,
+                    title: "Repair estimate ready",
+                    message: `A repair estimate for order #${updated.orderNumber} is awaiting your approval.`,
+                    data: { orderId: updated.id, orderNumber: updated.orderNumber },
+                }
+            );
+        }
+        await publishOrderSync(this.eventBus, updated, "UPDATED");
         return updated;
     }
 }

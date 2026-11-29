@@ -1,4 +1,5 @@
 import { api } from "@/services/axios";
+import type { UserRole } from "@/features/auth/enums/UserRole";
 import type {
     GetNotificationsParams,
     NotificationPayload,
@@ -17,15 +18,27 @@ export const notificationApi = {
             params,
         }),
 
-    getNotificationById: (id: string) =>
-        api.get<ApiResponse<NotificationPayload>>(`/notifications/${id}`),
+    getNotificationById: (id: string, role?: UserRole) =>
+        api.get<ApiResponse<NotificationPayload>>(`/notifications/${id}`, {
+            params: role === "ADMIN" ? { role } : undefined,
+        }),
 
-    markAsRead: (id: string) =>
-        api.patch<ApiResponse<NotificationPayload>>(`/notifications/${id}/read`),
+    markAsRead: (id: string, role?: UserRole) =>
+        api.patch<ApiResponse<NotificationPayload>>(
+            `/notifications/${id}/read`,
+            undefined,
+            { params: role === "ADMIN" ? { role } : undefined }
+        ),
 
-    markAllAsRead: () =>
-        api.patch<ApiResponse<{ modifiedCount: number }>>("/notifications/read-all"),
+    markAllAsRead: (role?: UserRole) =>
+        api.patch<ApiResponse<{ modifiedCount: number }>>(
+            "/notifications/read-all",
+            undefined,
+            { params: role ? { role } : undefined }
+        ),
 
-    deleteNotification: (id: string) =>
-        api.delete<ApiResponse<void>>(`/notifications/${id}`),
+    deleteNotification: (id: string, role?: UserRole) =>
+        api.delete<ApiResponse<void>>(`/notifications/${id}`, {
+            params: role === "ADMIN" ? { role } : undefined,
+        }),
 };

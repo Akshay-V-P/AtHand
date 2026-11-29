@@ -172,6 +172,17 @@ export class GetPublicProviderProfileUsecase
                     customerName: customer?.name || "Verified Customer",
                     customerPhotoUrl: photoUrl,
                     serviceTitle: order.requestId?.title,
+                    ...(order.review?.reply?.message
+                        ? {
+                              reply: {
+                                  message: order.review.reply.message,
+                                  repliedAt: new Date(order.review.reply.repliedAt).toISOString(),
+                                  ...(order.review.reply.updatedAt
+                                      ? { updatedAt: new Date(order.review.reply.updatedAt).toISOString() }
+                                      : {}),
+                              },
+                          }
+                        : {}),
                 };
             })
         );

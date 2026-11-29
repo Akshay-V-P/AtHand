@@ -19,6 +19,10 @@ import {
 } from "../../../wallet/domain/entities/WalletTransaction";
 import { BadRequestError } from "../../../../shared/errors/BadRequestError";
 import { NotFoundError } from "../../../../shared/errors/NotFoundError";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { AdminNotificationEvent, WalletCreditedEvent } from "../../../../shared/events/EventPayloads";
+import { UserRole } from "../../../auth/domain/enum/UserRole";
 
 export interface DistributeOrderPaymentInput {
     orderId: string;
@@ -43,7 +47,8 @@ export class DistributeOrderPaymentUseCase {
         private readonly categoryRepository: ICategoryRepository,
         private readonly providerRepository: IProviderRepository,
         private readonly quoteRepository?: IQuoteRepository,
-        private readonly paymentRepository?: IPaymentRepository
+        private readonly paymentRepository?: IPaymentRepository,
+        private readonly eventBus?: IEventBus
     ) { }
 
     async execute(input: DistributeOrderPaymentInput): Promise<DistributeOrderPaymentResult> {
@@ -165,7 +170,7 @@ export class DistributeOrderPaymentUseCase {
 
         const description = `Earnings for Order #${order.orderNumber || order.id} (Gross: ₹${grossAmount.toFixed(2)}, Parts: ₹${breakdown.partsAmount.toFixed(2)} @ ${breakdown.partsCommissionPercentage}%, Labour: ₹${breakdown.labourAmount.toFixed(2)} @ ${breakdown.labourCommissionPercentage}%, Platform Commission: -₹${commissionAmount.toFixed(2)})`;
 
-        await this.walletTransactionRepository.create({
+        const createdTransaction = await this.walletTransactionRepository.create({
             walletId: providerWallet.id!,
             type: WalletTransactionType.CREDIT,
             category: WalletTransactionCategory.EARNING,
@@ -216,6 +221,34 @@ export class DistributeOrderPaymentUseCase {
             }
             throw err;
         }
+
+        if (providerEarnings > 0) {
+            this.eventBus?.publish<WalletCreditedEvent>(
+                EVENT_TYPES.WALLET_CREDITED,
+                {
+                    userId: providerUserId,
+                    recipientRole: UserRole.PROVIDER,
+                    amount: providerEarnings,
+                    transactionId: createdTransaction?.id || order.id || input.orderId,
+                    balanceAfter: newBalance,
+                }
+            );
+        }
+
+        this.eventBus?.publish<AdminNotificationEvent>(
+            EVENT_TYPES.ADMIN_NOTIFICATION,
+            {
+                type: "PAYMENT_SETTLED",
+                title: "Order payment settled",
+                message: `Order #${order.orderNumber || input.orderId} settled (Gross: ₹${grossAmount.toFixed(2)}, Commission: ₹${commissionAmount.toFixed(2)}).`,
+                data: {
+                    orderId: order.id || input.orderId,
+                    orderNumber: order.orderNumber,
+                    amount: grossAmount,
+                    commissionAmount,
+                },
+            }
+        );
 
         return {
             ledger,

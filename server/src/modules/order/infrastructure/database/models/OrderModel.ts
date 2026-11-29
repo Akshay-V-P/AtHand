@@ -58,6 +58,11 @@ export interface IOrderDocument extends Document {
         rating: number;
         comment?: string;
         reviewedAt?: Date;
+        reply?: {
+            message: string;
+            repliedAt: Date;
+            updatedAt?: Date;
+        };
     };
     createdAt: Date;
     updatedAt: Date;
@@ -138,7 +143,12 @@ const orderSchema = new Schema<IOrderDocument>({
     review: {
         rating: { type: Number, min: 1, max: 5 },
         comment: { type: String },
-        reviewedAt: { type: Date }
+        reviewedAt: { type: Date },
+        reply: {
+            message: { type: String },
+            repliedAt: { type: Date },
+            updatedAt: { type: Date }
+        }
     }
 }, {
     timestamps: true

@@ -10,12 +10,16 @@ import { IProviderDraftRepository } from "../../../provider/domain/repositories/
 import { IProviderRepository } from "../../../provider/domain/repositories/IProviderRepository";
 import { CreateProviderDto } from "../dtos/CreateProviderDto";
 import { CreateProviderResponseDto } from "../dtos/CreateProviderResponseDto";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { AdminNotificationEvent } from "../../../../shared/events/EventPayloads";
 
 export class CreateProviderUsecase implements IUsecase<CreateProviderDto, CreateProviderResponseDto> {
     constructor(
         private readonly providerRepo: IProviderRepository,
         private readonly providerDraftRepo: IProviderDraftRepository,
         private readonly userRepository:IUserRepository,
+        private readonly eventBus?: IEventBus,
     ) { }
 
     async execute(
@@ -116,6 +120,20 @@ export class CreateProviderUsecase implements IUsecase<CreateProviderDto, Create
                 "Provider was created but ID is missing"
             );
         }
+
+        this.eventBus?.publish<AdminNotificationEvent>(
+            EVENT_TYPES.ADMIN_NOTIFICATION,
+            {
+                type: "PROVIDER_APPLICATION",
+                title: "New provider application",
+                message: `${provider.businessName} submitted a new provider application.`,
+                data: {
+                    providerId: provider.id,
+                    userId: provider.userId,
+                    businessName: provider.businessName,
+                },
+            }
+        );
 
         return {
             id: provider.id,

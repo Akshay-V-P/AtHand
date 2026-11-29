@@ -57,10 +57,17 @@ export interface IPaymentDetails {
     transactionReference?: string;
 }
 
+export interface IOrderReviewReply {
+    message: string;
+    repliedAt: Date;
+    updatedAt?: Date;
+}
+
 export interface IOrderReview {
     rating: number;
     comment?: string;
     reviewedAt?: Date;
+    reply?: IOrderReviewReply;
 }
 
 

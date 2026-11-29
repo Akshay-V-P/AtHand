@@ -8,7 +8,9 @@ import type {
     CustomerEstimateDecisionDTO,
     CompleteRepairDTO,
     ProcessPaymentDTO,
-    SubmitReviewDTO
+    SubmitReviewDTO,
+    ProviderReviewFilter,
+    ProviderReviewsResponse
 } from "../dtos/OrderDTOs";
 
 export const orderApi = {
@@ -54,4 +56,28 @@ export const orderApi = {
 
     submitReview: (orderId: string, data: SubmitReviewDTO) =>
         api.post<{ success: boolean; message: string; data: any }>(`/order/${orderId}/review`, data),
+
+    getProviderReviews: (params?: {
+        providerId?: string;
+        page?: number;
+        limit?: number;
+        filter?: ProviderReviewFilter;
+        categoryId?: string;
+    }) => {
+        const query = new URLSearchParams();
+        if (params?.providerId) query.set('providerId', params.providerId);
+        if (params?.page) query.set('page', String(params.page));
+        if (params?.limit) query.set('limit', String(params.limit));
+        if (params?.filter) query.set('filter', params.filter);
+        if (params?.categoryId && params.categoryId !== 'all') query.set('categoryId', params.categoryId);
+        return api.get<{ success: boolean; message: string; data: ProviderReviewsResponse }>(
+            `/order/provider/reviews?${query.toString()}`
+        );
+    },
+
+    replyToReview: (orderId: string, message: string) =>
+        api.post<{ success: boolean; message: string; data: Order }>(
+            `/order/${orderId}/review/reply`,
+            { message }
+        ),
 };

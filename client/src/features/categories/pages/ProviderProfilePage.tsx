@@ -407,6 +407,21 @@ export default function ProviderProfilePage() {
                                                 {review.comment}
                                             </p>
                                         )}
+                                        {review.reply?.message && (
+                                            <div className="mt-3 ml-2 bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5">
+                                                <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                                                    <span className="font-bold text-indigo-900">
+                                                        Response from {provider.businessName}
+                                                    </span>
+                                                    <span className="text-gray-400">
+                                                        {formatRelativeTime(review.reply.repliedAt)}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs sm:text-sm text-gray-700 italic leading-relaxed">
+                                                    "{review.reply.message}"
+                                                </p>
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
 

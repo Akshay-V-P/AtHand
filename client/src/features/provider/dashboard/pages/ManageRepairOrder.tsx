@@ -4,6 +4,7 @@ import { orderApi } from '@/features/orders/api/orderApi';
 import type { Order, OrderStatus, WorkStage, IEstimateItem, IWorkProofPhoto } from '@/features/orders/dtos/OrderDTOs';
 import { uploadFileToS3, resolveMultipleDisplayUrls } from '../../../../services/imageService';
 import PresignedImage from '../../../../shared/components/PresignedImage';
+import { useRealtimeEvents } from '@/shared/hooks/useRealtimeEvents';
 import {
     ArrowLeft,
     Wrench,
@@ -56,73 +57,90 @@ export default function ManageRepairOrder() {
     const [isSubmittingCompletion, setIsSubmittingCompletion] = useState(false);
     const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
-    const fetchOrderDetails = async () => {
+    const fetchOrderDetails = async (silent = false) => {
         if (!id) return;
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const res = await orderApi.getOrderById(id);
             if (res.data.success && res.data.data) {
                 const ord = res.data.data;
                 setOrder(ord);
 
-                // Populate Diagnosis
-                if (ord.diagnosis?.summary) {
-                    setDiagnosisSummary(ord.diagnosis.summary);
-                }
-                if (ord.diagnosis?.identifiedIssues && ord.diagnosis.identifiedIssues.length > 0) {
-                    setIdentifiedIssues(ord.diagnosis.identifiedIssues);
-                }
+                if (!silent) {
+                    // Populate Diagnosis
+                    if (ord.diagnosis?.summary) {
+                        setDiagnosisSummary(ord.diagnosis.summary);
+                    }
+                    if (ord.diagnosis?.identifiedIssues && ord.diagnosis.identifiedIssues.length > 0) {
+                        setIdentifiedIssues(ord.diagnosis.identifiedIssues);
+                    }
 
-                // Populate Estimate
-                if (ord.repairEstimate?.items && ord.repairEstimate.items.length > 0) {
-                    setEstimateItems(ord.repairEstimate.items);
-                }
-                if (ord.repairEstimate?.partsCost !== undefined) {
-                    setPartsCost(ord.repairEstimate.partsCost);
-                }
-                if (ord.repairEstimate?.laborCost !== undefined) {
-                    setLaborCost(ord.repairEstimate.laborCost);
-                } else if (!ord.repairEstimate?.items && ord.initialQuoteAmount) {
-                    setLaborCost(ord.initialQuoteAmount);
-                }
-                if (ord.repairEstimate?.warranty) {
-                    setWarranty(ord.repairEstimate.warranty);
-                }
-                if (ord.repairEstimate?.notes) {
-                    setRepairNotes(ord.repairEstimate.notes);
-                }
+                    // Populate Estimate
+                    if (ord.repairEstimate?.items && ord.repairEstimate.items.length > 0) {
+                        setEstimateItems(ord.repairEstimate.items);
+                    }
+                    if (ord.repairEstimate?.partsCost !== undefined) {
+                        setPartsCost(ord.repairEstimate.partsCost);
+                    }
+                    if (ord.repairEstimate?.laborCost !== undefined) {
+                        setLaborCost(ord.repairEstimate.laborCost);
+                    } else if (!ord.repairEstimate?.items && ord.initialQuoteAmount) {
+                        setLaborCost(ord.initialQuoteAmount);
+                    }
+                    if (ord.repairEstimate?.warranty) {
+                        setWarranty(ord.repairEstimate.warranty);
+                    }
+                    if (ord.repairEstimate?.notes) {
+                        setRepairNotes(ord.repairEstimate.notes);
+                    }
 
-                // Populate Completion
-                if (ord.completionDetails?.notes) {
-                    setCompletionNotes(ord.completionDetails.notes);
-                }
-                if (ord.completionDetails?.workProofPhotos && ord.completionDetails.workProofPhotos.length > 0) {
-                    setWorkProofPhotos(ord.completionDetails.workProofPhotos);
-                }
+                    // Populate Completion
+                    if (ord.completionDetails?.notes) {
+                        setCompletionNotes(ord.completionDetails.notes);
+                    }
+                    if (ord.completionDetails?.workProofPhotos && ord.completionDetails.workProofPhotos.length > 0) {
+                        setWorkProofPhotos(ord.completionDetails.workProofPhotos);
+                    }
 
-                // Load Customer Request Media Photos
-                const reqData = ord.requestId;
-                if (reqData && typeof reqData === 'object' && reqData.media && reqData.media.length > 0) {
-                    try {
-                        const urls = await resolveMultipleDisplayUrls(reqData.media);
-                        setRequestMediaUrls(urls);
-                    } catch (mediaError) {
-                        console.error('Failed to fetch request image URLs', mediaError);
+                    // Load Customer Request Media Photos
+                    const reqData = ord.requestId;
+                    if (reqData && typeof reqData === 'object' && reqData.media && reqData.media.length > 0) {
+                        try {
+                            const urls = await resolveMultipleDisplayUrls(reqData.media);
+                            setRequestMediaUrls(urls);
+                        } catch (mediaError) {
+                            console.error('Failed to fetch request image URLs', mediaError);
+                        }
                     }
                 }
             }
         } catch (error: any) {
             console.error('Failed to load order', error);
-            toast.error(error.response?.data?.message || 'Failed to load order details');
-            navigate('/provider/dashboard/repairs');
+            if (!silent) {
+                toast.error(error.response?.data?.message || 'Failed to load order details');
+                navigate('/provider/dashboard/repairs');
+            }
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
 
     useEffect(() => {
         fetchOrderDetails();
     }, [id]);
+
+    useRealtimeEvents(
+        ['order:sync'],
+        (payload) => {
+            if (!payload.orderId || payload.orderId === id) {
+                void fetchOrderDetails(true);
+            }
+        },
+        () => {
+            void fetchOrderDetails(true);
+        },
+        Boolean(id)
+    );
 
     // Handle Diagnosis submission
     const handleSaveDiagnosis = async () => {
@@ -327,6 +345,26 @@ export default function ManageRepairOrder() {
 
     if (!order) return null;
 
+    const normalizedStatus = String(order.status || '').toUpperCase();
+    const isEstimateSentOrLater =
+        Boolean(order.isAmountRevised) ||
+        order.repairEstimate?.status === 'PENDING' ||
+        [
+            'ESTIMATE_PENDING_APPROVAL',
+            'REPAIR_IN_PROGRESS',
+            'WAITING_FOR_PAYMENT',
+            'COMPLETED',
+            'CLOSED_WITHOUT_REPAIR',
+            'CANCELLED',
+        ].includes(normalizedStatus);
+
+    const isRepairCompleted =
+        Boolean(order.completionDetails?.completedAt) ||
+        ['WAITING_FOR_PAYMENT', 'COMPLETED', 'CLOSED_WITHOUT_REPAIR', 'CANCELLED'].includes(normalizedStatus);
+
+    const isOrderPaid =
+        order.payment?.status === 'PAID' || normalizedStatus === 'COMPLETED';
+
     const requestData = typeof order.requestId === 'object' ? order.requestId : null;
     const itemsPartsTotal = estimateItems.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
     const partsTotal = Number(partsCost) > 0 ? Number(partsCost) : itemsPartsTotal;
@@ -360,6 +398,11 @@ export default function ManageRepairOrder() {
                         </span>
                         {getStatusBadge(order.status)}
                         {order.workStage && getWorkStageBadge(order.workStage)}
+                        {isOrderPaid && (
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                                <CheckCircle2 size={12} /> Payment Received
+                            </span>
+                        )}
                     </div>
                     <p className="text-xs text-gray-500">Service Mode: {order.serviceMode || 'ONSITE'}</p>
                 </div>
@@ -489,6 +532,35 @@ export default function ManageRepairOrder() {
                 </div>
             </div>
 
+            {/* Payment Received Highlight Banner */}
+            {isOrderPaid && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                            <CheckCircle2 size={20} />
+                        </div>
+                        <div>
+                            <p className="text-sm font-extrabold text-emerald-900">
+                                Payment Received from Customer
+                            </p>
+                            <p className="text-xs text-emerald-700">
+                                Method: {order.payment?.paymentMethod || 'ONLINE'}
+                                {order.payment?.paidAt && ` • Paid on ${new Date(order.payment.paidAt).toLocaleString()}`}
+                                {order.payment?.transactionReference && ` • Ref: ${order.payment.transactionReference}`}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="text-left sm:text-right">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">
+                            Amount Paid
+                        </span>
+                        <span className="text-lg font-black text-emerald-900">
+                            ₹{(order.finalAmount || order.payment?.totalAmount || order.initialQuoteAmount || 0).toLocaleString()}
+                        </span>
+                    </div>
+                </div>
+            )}
+
             {/* LIFECYCLE SECTION 1: PHYSICAL DIAGNOSIS & IDENTIFIED ISSUES */}
             <div className="bg-white rounded-2xl p-6 border border-gray-200/80 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between border-b border-gray-100 pb-3">
@@ -509,9 +581,10 @@ export default function ManageRepairOrder() {
                         <textarea
                             value={diagnosisSummary}
                             onChange={(e) => setDiagnosisSummary(e.target.value)}
+                            disabled={isEstimateSentOrLater}
                             placeholder="Describe findings upon inspection (e.g. Display digitizer faulty, liquid residue on board...)"
                             rows={3}
-                            className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs outline-none focus:ring-2 focus:ring-blue-100"
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 disabled:cursor-not-allowed"
                         />
                     </div>
 
@@ -526,10 +599,11 @@ export default function ManageRepairOrder() {
                                         type="text"
                                         value={issue}
                                         onChange={(e) => updateIssueField(idx, e.target.value)}
+                                        disabled={isEstimateSentOrLater}
                                         placeholder={`Problem #${idx + 1} (e.g. Display replacement required)`}
-                                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100"
+                                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 disabled:cursor-not-allowed"
                                     />
-                                    {identifiedIssues.length > 1 && (
+                                    {identifiedIssues.length > 1 && !isEstimateSentOrLater && (
                                         <button
                                             type="button"
                                             onClick={() => removeIssueField(idx)}
@@ -542,21 +616,28 @@ export default function ManageRepairOrder() {
                             ))}
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={addIssueField}
-                            className="mt-2 text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
-                        >
-                            <Plus size={14} /> Add Another Problem
-                        </button>
+                        {!isEstimateSentOrLater && (
+                            <button
+                                type="button"
+                                onClick={addIssueField}
+                                className="mt-2 text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                            >
+                                <Plus size={14} /> Add Another Problem
+                            </button>
+                        )}
                     </div>
 
-                    <div className="flex justify-end pt-2">
+                    <div className="flex items-center justify-end gap-3 pt-2">
+                        {isEstimateSentOrLater && (
+                            <span className="text-[11px] font-medium text-gray-500">
+                                Locked after updated bill estimate is sent
+                            </span>
+                        )}
                         <button
                             type="button"
                             onClick={handleSaveDiagnosis}
-                            disabled={isSubmittingDiagnosis}
-                            className="px-5 py-2 bg-gray-900 hover:bg-black text-white text-xs font-bold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            disabled={isSubmittingDiagnosis || isEstimateSentOrLater}
+                            className="px-5 py-2 bg-gray-900 hover:bg-black text-white text-xs font-bold rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-900"
                         >
                             {isSubmittingDiagnosis ? <RefreshCw size={13} className="animate-spin" /> : <Check size={13} />}
                             Save Diagnosis & Problems
@@ -601,13 +682,15 @@ export default function ManageRepairOrder() {
                     <div className="space-y-2">
                         <div className="flex justify-between items-center">
                             <span className="text-xs font-bold text-gray-700">Parts / Component Line Items</span>
-                            <button
-                                type="button"
-                                onClick={addEstimateItem}
-                                className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
-                            >
-                                <Plus size={14} /> Add Line Item
-                            </button>
+                            {!isEstimateSentOrLater && (
+                                <button
+                                    type="button"
+                                    onClick={addEstimateItem}
+                                    className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                                >
+                                    <Plus size={14} /> Add Line Item
+                                </button>
+                            )}
                         </div>
 
                         <div className="space-y-2">
@@ -617,8 +700,9 @@ export default function ManageRepairOrder() {
                                         type="text"
                                         value={item.title}
                                         onChange={(e) => updateEstimateItem(idx, 'title', e.target.value)}
+                                        disabled={isEstimateSentOrLater}
                                         placeholder="Item Title (e.g. Original Screen, Battery Pack)"
-                                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100"
+                                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 disabled:cursor-not-allowed"
                                     />
                                     <div className="relative w-36">
                                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">₹</span>
@@ -626,11 +710,12 @@ export default function ManageRepairOrder() {
                                             type="number"
                                             value={item.amount || ''}
                                             onChange={(e) => updateEstimateItem(idx, 'amount', Number(e.target.value))}
+                                            disabled={isEstimateSentOrLater}
                                             placeholder="Amount"
-                                            className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-7 pr-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 text-right font-semibold"
+                                            className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-7 pr-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 text-right font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                                         />
                                     </div>
-                                    {estimateItems.length > 1 && (
+                                    {estimateItems.length > 1 && !isEstimateSentOrLater && (
                                         <button
                                             type="button"
                                             onClick={() => removeEstimateItem(idx)}
@@ -653,8 +738,9 @@ export default function ManageRepairOrder() {
                                 step="0.01"
                                 value={partsCost || ''}
                                 onChange={(e) => setPartsCost(Number(e.target.value))}
+                                disabled={isEstimateSentOrLater}
                                 placeholder="0.00"
-                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 font-semibold"
+                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                             />
                             <span className="text-[10px] text-gray-400 mt-0.5 block">
                                 Total parts charge (enter directly without listing every small spare part)
@@ -668,8 +754,9 @@ export default function ManageRepairOrder() {
                                 step="0.01"
                                 value={laborCost || ''}
                                 onChange={(e) => setLaborCost(Number(e.target.value))}
+                                disabled={isEstimateSentOrLater}
                                 placeholder="0.00"
-                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 font-semibold"
+                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                             />
                             <span className="text-[10px] text-gray-400 mt-0.5 block">
                                 Labour, repair, and diagnostic charges
@@ -684,8 +771,9 @@ export default function ManageRepairOrder() {
                                 type="text"
                                 value={warranty}
                                 onChange={(e) => setWarranty(e.target.value)}
+                                disabled={isEstimateSentOrLater}
                                 placeholder="E.g. 90-day parts and labor warranty"
-                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100"
+                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 disabled:cursor-not-allowed"
                             />
                         </div>
 
@@ -695,8 +783,9 @@ export default function ManageRepairOrder() {
                                 type="text"
                                 value={repairNotes}
                                 onChange={(e) => setRepairNotes(e.target.value)}
+                                disabled={isEstimateSentOrLater}
                                 placeholder="E.g. Genuine OEM parts, 1 hour service turn-around time"
-                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100"
+                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 disabled:cursor-not-allowed"
                             />
                         </div>
                     </div>
@@ -779,15 +868,20 @@ export default function ManageRepairOrder() {
                         <span className="text-lg font-black text-blue-700">₹{calculatedTotal.toLocaleString()}</span>
                     </div>
 
-                    <div className="flex justify-end pt-2">
+                    <div className="flex items-center justify-end gap-3 pt-2">
+                        {isEstimateSentOrLater && (
+                            <span className="text-[11px] font-medium text-gray-500">
+                                Updated bill estimate already sent to customer
+                            </span>
+                        )}
                         <button
                             type="button"
                             onClick={handleSaveEstimate}
-                            disabled={isSubmittingEstimate}
-                            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            disabled={isSubmittingEstimate || isEstimateSentOrLater}
+                            className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600"
                         >
                             {isSubmittingEstimate ? <RefreshCw size={13} className="animate-spin" /> : <FileText size={14} />}
-                            Send Updated Bill to Customer
+                            {isEstimateSentOrLater ? 'Updated Bill Sent' : 'Send Updated Bill to Customer'}
                         </button>
                     </div>
                 </div>
@@ -800,7 +894,7 @@ export default function ManageRepairOrder() {
                         <Camera size={18} className="text-purple-600" />
                         <h3 className="text-base font-bold text-gray-900">Step 3: Work Completion & Proof</h3>
                     </div>
-                    {order.completionDetails?.completedAt && (
+                    {isRepairCompleted && (
                         <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
                             <CheckCircle2 size={14} /> Completed
                         </span>
@@ -813,25 +907,28 @@ export default function ManageRepairOrder() {
                         <textarea
                             value={completionNotes}
                             onChange={(e) => setCompletionNotes(e.target.value)}
+                            disabled={isRepairCompleted}
                             placeholder="E.g. Screen replaced, adhesive cured, tested touch response and battery health..."
                             rows={2}
-                            className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs outline-none focus:ring-2 focus:ring-blue-100"
+                            className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 disabled:cursor-not-allowed"
                         />
                     </div>
 
                     <div>
                         <div className="flex justify-between items-center mb-2">
                             <label className="block text-xs font-semibold text-gray-700">Proof of Work Photos</label>
-                            <label className="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer flex items-center gap-1">
-                                <Plus size={14} className={isUploadingPhoto ? 'animate-spin' : ''} />
-                                {isUploadingPhoto ? 'Uploading...' : 'Upload New Photo'}
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={handleUploadProofPhoto}
-                                    className="hidden"
-                                />
-                            </label>
+                            {!isRepairCompleted && (
+                                <label className="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer flex items-center gap-1">
+                                    <Plus size={14} className={isUploadingPhoto ? 'animate-spin' : ''} />
+                                    {isUploadingPhoto ? 'Uploading...' : 'Upload New Photo'}
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleUploadProofPhoto}
+                                        className="hidden"
+                                    />
+                                </label>
+                            )}
                         </div>
 
                         {workProofPhotos.length === 0 ? (
@@ -852,6 +949,7 @@ export default function ManageRepairOrder() {
                                         <input
                                             type="text"
                                             value={photo.caption}
+                                            disabled={isRepairCompleted}
                                             onChange={(e) => {
                                                 const val = e.target.value;
                                                 setWorkProofPhotos(prev => {
@@ -861,7 +959,7 @@ export default function ManageRepairOrder() {
                                                 });
                                             }}
                                             placeholder="Caption (e.g. Strip Changed)"
-                                            className="w-full bg-white border border-gray-200 rounded-md px-2 py-1 text-[11px] outline-none"
+                                            className="w-full bg-white border border-gray-200 rounded-md px-2 py-1 text-[11px] outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                                         />
                                     </div>
                                 ))}
@@ -869,45 +967,95 @@ export default function ManageRepairOrder() {
                         )}
                     </div>
 
-                    <div className="flex justify-end pt-2">
+                    <div className="flex items-center justify-end gap-3 pt-2">
+                        {isRepairCompleted && (
+                            <span className="text-[11px] font-medium text-gray-500">
+                                {isOrderPaid ? 'Order completed and paid' : 'Repair completed — awaiting customer payment'}
+                            </span>
+                        )}
                         <button
                             type="button"
                             onClick={handleCompleteRepair}
-                            disabled={isSubmittingCompletion}
-                            className="px-6 py-2.5 bg-black hover:bg-gray-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            disabled={isSubmittingCompletion || isRepairCompleted}
+                            className="px-6 py-2.5 bg-black hover:bg-gray-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-black"
                         >
                             {isSubmittingCompletion ? <RefreshCw size={13} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                            Complete Repair & Request Payment
+                            {isRepairCompleted ? 'Repair Completed' : 'Complete Repair & Request Payment'}
                         </button>
                     </div>
                 </div>
             </div>
 
-            {/* LIFECYCLE SECTION 4: PAYMENT & CUSTOMER REVIEW (If available) */}
-            {order.payment?.status === 'PAID' && (
-                <div className="bg-emerald-50/80 rounded-2xl p-6 border border-emerald-100 shadow-2xs space-y-3">
-                    <div className="flex items-center justify-between">
+            {/* LIFECYCLE SECTION 4: PAYMENT & CUSTOMER REVIEW */}
+            {normalizedStatus === 'WAITING_FOR_PAYMENT' && !isOrderPaid && (
+                <div className="bg-amber-50/80 rounded-2xl p-5 border border-amber-200 shadow-2xs flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <AlertCircle size={18} className="text-amber-600 shrink-0" />
+                        <div>
+                            <p className="text-xs font-extrabold text-amber-900 uppercase tracking-wider">
+                                Awaiting Customer Payment
+                            </p>
+                            <p className="text-xs text-amber-800 mt-0.5">
+                                Payment status will update automatically as soon as the customer completes payment.
+                            </p>
+                        </div>
+                    </div>
+                    <span className="text-sm font-black text-amber-900 shrink-0">
+                        ₹{(order.finalAmount || order.initialQuoteAmount || 0).toLocaleString()} Due
+                    </span>
+                </div>
+            )}
+
+            {isOrderPaid && (
+                <div className="bg-emerald-50/80 rounded-2xl p-6 border border-emerald-200 shadow-2xs space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                            <CheckCircle2 size={16} /> Service Paid & Closed
+                            <CheckCircle2 size={16} /> Payment Received • Service Closed
                         </span>
                         <span className="text-sm font-black text-emerald-900">
-                            ₹{(order.finalAmount || order.payment.totalAmount || 0).toLocaleString()} (PAID)
+                            ₹{(order.finalAmount || order.payment?.totalAmount || order.initialQuoteAmount || 0).toLocaleString()} (PAID)
                         </span>
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-white/80 rounded-xl p-3 border border-emerald-100">
+                        <div>
+                            <span className="text-gray-500 block text-[11px]">Payment Method</span>
+                            <span className="font-bold text-gray-900">{order.payment?.paymentMethod || 'ONLINE'}</span>
+                        </div>
+                        <div>
+                            <span className="text-gray-500 block text-[11px]">Paid At</span>
+                            <span className="font-semibold text-gray-900">
+                                {order.payment?.paidAt ? new Date(order.payment.paidAt).toLocaleString() : 'Confirmed'}
+                            </span>
+                        </div>
+                        <div>
+                            <span className="text-gray-500 block text-[11px]">Transaction Ref</span>
+                            <span className="font-mono font-semibold text-gray-800">
+                                {order.payment?.transactionReference || 'Recorded'}
+                            </span>
+                        </div>
+                    </div>
+
                     {order.review?.rating && (
-                        <div className="pt-2 border-t border-emerald-100 flex items-center justify-between">
-                            <span className="text-xs font-semibold text-emerald-900">Customer Rating:</span>
-                            <div className="flex items-center gap-1 text-amber-500">
-                                {[1, 2, 3, 4, 5].map((s) => (
-                                    <Star
-                                        key={s}
-                                        size={14}
-                                        className={s <= order.review!.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}
-                                    />
-                                ))}
-                                <span className="text-xs font-bold text-gray-700 ml-1">({order.review.rating}/5)</span>
+                        <div className="pt-2 border-t border-emerald-100 space-y-1.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-semibold text-emerald-900">Customer Rating:</span>
+                                <div className="flex items-center gap-1 text-amber-500">
+                                    {[1, 2, 3, 4, 5].map((s) => (
+                                        <Star
+                                            key={s}
+                                            size={14}
+                                            className={s <= order.review!.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}
+                                        />
+                                    ))}
+                                    <span className="text-xs font-bold text-gray-700 ml-1">({order.review.rating}/5)</span>
+                                </div>
                             </div>
+                            {order.review.comment && (
+                                <p className="text-xs text-gray-700 italic bg-white/70 rounded-lg px-3 py-2 border border-emerald-100">
+                                    "{order.review.comment}"
+                                </p>
+                            )}
                         </div>
                     )}
                 </div>

@@ -29,6 +29,7 @@ import { serviceRequestRepository } from "../service-request/container";
 import { categoryRepository } from "../category/container";
 import { providerRepository } from "../provider/container";
 import { quoteRepository } from "../quote/container";
+import { eventBus } from "../../shared/events";
 
 // Repositories & Gateway
 const paymentRepository = new PaymentRepository();
@@ -46,7 +47,8 @@ const distributeOrderPaymentUseCase = new DistributeOrderPaymentUseCase(
     categoryRepository,
     providerRepository,
     quoteRepository,
-    paymentRepository
+    paymentRepository,
+    eventBus
 );
 
 // Payment Use Cases

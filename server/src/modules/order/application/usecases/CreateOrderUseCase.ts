@@ -8,12 +8,18 @@ import { OrderStatus } from "../../domain/enums/OrderStatus";
 import { AppError } from "../../../../shared/errors/AppError";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
 import { ServiceMode } from "../../../../shared/enums/ServiceMode";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { OrderStatusEvent, QuoteSyncEvent, ServiceRequestSyncEvent } from "../../../../shared/events/EventPayloads";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { UserRole } from "../../../auth/domain/enum/UserRole";
+import { publishOrderSync, resolveProviderUserId, resolveProviderUserIds } from "../utils/orderActorHelpers";
 
 export class CreateOrderUseCase {
     constructor(
         private orderRepository: OrderRepository,
         private quoteRepository: IQuoteRepository,
-        private serviceRequestRepository: IServiceRequestRepository
+        private serviceRequestRepository: IServiceRequestRepository,
+        private readonly eventBus?: IEventBus
     ) { }
 
     async execute(data: {
@@ -110,6 +116,52 @@ export class CreateOrderUseCase {
                 paymentMethod: 'ONLINE'
             }
         });
+
+        const providerUserId = await resolveProviderUserId(newOrder.providerId);
+        if (providerUserId) {
+            this.eventBus?.publish<OrderStatusEvent>(
+                EVENT_TYPES.ORDER_STATUS_EVENT,
+                {
+                    userId: providerUserId,
+                    recipientRole: UserRole.PROVIDER,
+                    status: "Quote accepted",
+                    orderNumber: newOrder.orderNumber,
+                    title: "New order assigned",
+                    message: `Your quote for order #${newOrder.orderNumber} was accepted by the customer.`,
+                    data: { orderId: newOrder.id, orderNumber: newOrder.orderNumber },
+                }
+            );
+        }
+
+        await publishOrderSync(this.eventBus, newOrder, "CREATED", ServiceRequestStatus.QUOTE_ACCEPTED);
+
+        const quotedProviderUserIds = await resolveProviderUserIds(
+            allQuotes.map((q) => q.providerId)
+        );
+        const quoteAudience = Array.from(
+            new Set([data.customerId.toString(), ...quotedProviderUserIds])
+        );
+        if (quoteAudience.length > 0) {
+            this.eventBus?.publish<QuoteSyncEvent>(
+                EVENT_TYPES.QUOTE_SYNC,
+                {
+                    userIds: quoteAudience,
+                    action: "ACCEPTED",
+                    requestId: quote.requestId,
+                    quoteId: quote.id,
+                    status: QuoteStatus.ACCEPTED,
+                }
+            );
+            this.eventBus?.publish<ServiceRequestSyncEvent>(
+                EVENT_TYPES.SERVICE_REQUEST_SYNC,
+                {
+                    userIds: quoteAudience,
+                    action: "UPDATED",
+                    requestId: quote.requestId,
+                    status: ServiceRequestStatus.QUOTE_ACCEPTED,
+                }
+            );
+        }
 
         return newOrder;
     }

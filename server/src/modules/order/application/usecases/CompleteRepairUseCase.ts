@@ -4,9 +4,17 @@ import { OrderStatus } from "../../domain/enums/OrderStatus";
 import { AppError } from "../../../../shared/errors/AppError";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
 import ProviderModel from "../../../provider/infrastructure/database/models/ProviderModel";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { OrderStatusEvent } from "../../../../shared/events/EventPayloads";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { UserRole } from "../../../auth/domain/enum/UserRole";
+import { extractEntityId, publishOrderSync } from "../utils/orderActorHelpers";
 
 export class CompleteRepairUseCase {
-    constructor(private orderRepository: OrderRepository) { }
+    constructor(
+        private orderRepository: OrderRepository,
+        private readonly eventBus:IEventBus,
+    ) { }
 
     async execute(data: {
         orderId: string;
@@ -41,7 +49,26 @@ export class CompleteRepairUseCase {
             }
         });
 
+        console.log("User data for event",updated)
+
         if (!updated) throw new AppError("Failed to update repair completion", HttpStatus.INTERNAL_SERVER_ERROR);
+        const customerUserId = extractEntityId(updated.customerId);
+
+        if (customerUserId) {
+            this.eventBus.publish<OrderStatusEvent>(
+                EVENT_TYPES.ORDER_STATUS_EVENT,
+                {
+                    status: "Completed",
+                    orderNumber: updated.orderNumber,
+                    userId: customerUserId,
+                    recipientRole: UserRole.USER,
+                    title: "Repair completed",
+                    message: `Repair for order #${updated.orderNumber} is complete and awaiting payment.`,
+                    data: { orderId: updated.id, orderNumber: updated.orderNumber },
+                }
+            );
+        }
+        await publishOrderSync(this.eventBus, updated, "UPDATED");
         return updated;
     }
 }

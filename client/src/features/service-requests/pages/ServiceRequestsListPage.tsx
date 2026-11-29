@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { serviceRequestApi } from '../api/serviceRequestApi';
 import type { ServiceRequest, ServiceRequestStatus } from '../dtos/ServiceRequestDTOs';
 import { Button } from "@/shared/components/Button";
+import { useRealtimeEvents } from '@/shared/hooks/useRealtimeEvents';
 import { Plus, List, Calendar, MapPin, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -13,24 +14,36 @@ const ServiceRequestsListPage = () => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
 
-    const fetchRequests = async () => {
+    const fetchRequests = async (silent = false) => {
         try {
-            setIsLoading(true);
+            if (!silent) setIsLoading(true);
             const response = await serviceRequestApi.getRequests(page, 10);
             if (response.data.success) {
                 setRequests(response.data.data.data);
                 setTotalPages(Math.ceil(response.data.data.total / 10));
             }
         } catch (error: any) {
-            toast.error(error.message || 'Failed to fetch service requests');
+            if (!silent) {
+                toast.error(error.message || 'Failed to fetch service requests');
+            }
         } finally {
-            setIsLoading(false);
+            if (!silent) setIsLoading(false);
         }
     };
 
     useEffect(() => {
         fetchRequests();
     }, [page]);
+
+    useRealtimeEvents(
+        ['service-request:sync', 'quote:sync', 'order:sync'],
+        () => {
+            void fetchRequests(true);
+        },
+        () => {
+            void fetchRequests(true);
+        }
+    );
 
     const getStatusBadge = (status: ServiceRequestStatus) => {
         const styles: Record<string, string> = {

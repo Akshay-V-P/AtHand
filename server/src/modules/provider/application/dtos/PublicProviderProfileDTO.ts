@@ -19,6 +19,12 @@ export interface PublicProviderServiceItemDTO {
     isAvailable: boolean;
 }
 
+export interface ProviderReviewReplyDTO {
+    message: string;
+    repliedAt: string;
+    updatedAt?: string;
+}
+
 export interface ProviderReviewItemDTO {
     id: string;
     rating: number;
@@ -27,6 +33,7 @@ export interface ProviderReviewItemDTO {
     customerName: string;
     customerPhotoUrl: string | null;
     serviceTitle?: string;
+    reply?: ProviderReviewReplyDTO;
 }
 
 export interface OtherProviderSummaryDTO {

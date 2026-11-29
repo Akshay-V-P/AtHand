@@ -1,17 +1,11 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Button } from "@/shared/components/Button";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/hooks/storeHook";
 import { apiService } from "@/features/provider/applyAsProvider/services/apiService";
 import { setProvider } from "@/features/provider/store/providerSlice";
-import { useNotifications } from "@/features/notification/hooks/useNotification";
-import { NotificationModal } from "@/features/notification/components/NotificationModal";
+import { NotificationBell } from "@/features/notification/components/NotificationBell";
 import {
-    getNotificationId,
-    type NotificationListItem,
-} from "@/features/notification/types/notification.types";
-import {
-    Bell,
     Briefcase,
     Compass,
     Home,
@@ -28,8 +22,6 @@ const Navbar = () => {
     const dispatch = useAppDispatch();
     const [searchQuery, setSearchQuery] = useState("");
     const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-    const [openNotification, setOpenNotification] = useState(false);
-    const notificationContainerRef = useRef<HTMLDivElement | null>(null);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -40,64 +32,6 @@ const Navbar = () => {
         }
         setIsMobileSearchOpen(false);
     };
-
-    const {
-        notifications,
-        unreadCount,
-        isLoading: isNotificationsLoading,
-        markAsRead,
-        markAllAsRead,
-    } = useNotifications();
-
-    const notificationItems = useMemo<NotificationListItem[]>(() => {
-        return notifications.map((notification, index) => ({
-            id: getNotificationId(notification, index),
-            notification,
-            isRead: Boolean(notification.isRead),
-        }));
-    }, [notifications]);
-
-    const handleToggleNotificationModal = () => {
-        if (!openNotification) {
-            if (unreadCount > 0) {
-                markAllAsRead();
-            }
-            setOpenNotification(true);
-        } else {
-            setOpenNotification(false);
-        }
-    };
-
-    const handleCloseNotificationModal = useCallback(() => {
-        setOpenNotification(false);
-    }, []);
-
-    useEffect(() => {
-        if (!openNotification) return;
-
-        const handlePointerDownOutside = (event: PointerEvent) => {
-            if (
-                notificationContainerRef.current &&
-                !notificationContainerRef.current.contains(event.target as Node)
-            ) {
-                setOpenNotification(false);
-            }
-        };
-
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                setOpenNotification(false);
-            }
-        };
-
-        document.addEventListener("pointerdown", handlePointerDownOutside);
-        document.addEventListener("keydown", handleKeyDown);
-
-        return () => {
-            document.removeEventListener("pointerdown", handlePointerDownOutside);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [openNotification]);
 
     useEffect(() => {
         if (!user?.id) return;
@@ -204,36 +138,7 @@ const Navbar = () => {
                                         chat_bubble
                                     </span>
                                 </button>
-                                <div ref={notificationContainerRef} className="relative flex items-center">
-                                    <button
-                                        type="button"
-                                        onClick={handleToggleNotificationModal}
-                                        aria-label="Notifications"
-                                        aria-expanded={openNotification}
-                                        aria-haspopup="dialog"
-                                        className="relative p-1.5 rounded-full text-gray-700 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-300"
-                                    >
-                                        <Bell className="w-[21px] h-[21px]" />
-                                        {unreadCount > 0 && (
-                                            <span
-                                                aria-label={`${unreadCount} unread notifications`}
-                                                className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold leading-none ring-2 ring-white"
-                                            >
-                                                {unreadCount > 99 ? "99+" : unreadCount}
-                                            </span>
-                                        )}
-                                    </button>
-
-                                    <NotificationModal
-                                        isOpen={openNotification}
-                                        notifications={notificationItems}
-                                        unreadCount={unreadCount}
-                                        isLoading={isNotificationsLoading}
-                                        onClose={handleCloseNotificationModal}
-                                        onMarkAsRead={markAsRead}
-                                        onMarkAllAsRead={markAllAsRead}
-                                    />
-                                </div>
+                                <NotificationBell role="USER" />
                                 <Link
                                     to={"/account/profile"}
                                     aria-label="Profile"

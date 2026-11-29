@@ -22,9 +22,11 @@ export class WalletCreditedListener {
   private handler = async (event: WalletCreditedEvent): Promise<void> => {
     console.log("WALLET_CREDITED event received:", event);
 
+    const recipientRole = event.recipientRole ?? UserRole.USER;
+
     const notificationInput = {
       recipientId: event.userId,
-      recipientRole: UserRole.USER,
+      recipientRole,
       type: "WALLET_CREDITED",
       title: "Wallet credited",
       message: `₹${event.amount} added to your wallet.`,
@@ -55,6 +57,7 @@ export class WalletCreditedListener {
         "notification:new",
         {
           ...(savedId ? { id: savedId } : {}),
+          recipientRole,
           type: notificationInput.type,
           title: notificationInput.title,
           message: notificationInput.message,

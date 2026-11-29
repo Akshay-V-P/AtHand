@@ -2,6 +2,8 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { ProviderStatus } from "@/shared/enums/ProviderStatus";
 import type { ILocationDetails } from "@/shared/types/ILocationDetails";
 
+import type { IProviderAvailability } from "@/features/provider/applyAsProvider/dtos/UpdateProviderDTO";
+
 interface ProviderState {
     id: string | null;
     businessName: string | null;
@@ -16,6 +18,9 @@ interface ProviderState {
     averageRating: number | null;
     totalReview: number | null;
     completedJobs: number | null;
+    about?: string | null;
+    availability?: IProviderAvailability | null;
+    avgResponseTime?: string | null;
     documents?: string[];
     isLoading: boolean;
 }
@@ -34,6 +39,9 @@ const initialState: ProviderState = {
     averageRating: null,
     totalReview: null,
     completedJobs: null,
+    about: null,
+    availability: null,
+    avgResponseTime: null,
     isLoading: true,
 };
 
@@ -54,6 +62,9 @@ const providerSlice = createSlice({
             state.averageRating = action.payload.averageRating;
             state.totalReview = action.payload.totalReview;
             state.completedJobs = action.payload.completedJobs;
+            state.about = action.payload.about ?? null;
+            state.availability = action.payload.availability ?? null;
+            state.avgResponseTime = action.payload.avgResponseTime ?? null;
             state.id = action.payload.id;
             state.documents = action.payload.documents;
         },
@@ -73,6 +84,9 @@ const providerSlice = createSlice({
             state.averageRating = null;
             state.totalReview = null;
             state.completedJobs = null;
+            state.about = null;
+            state.availability = null;
+            state.avgResponseTime = null;
             state.isLoading = false;
             state.id = null;
             state.documents = [];

@@ -8,6 +8,7 @@ import { GetProviderQuotesUseCase } from "./application/usecases/GetProviderQuot
 import { GetQuotesByRequestIdUseCase } from "./application/usecases/GetQuotesByRequestIdUseCase";
 import { QuoteController } from "./presentation/controllers/QuoteController";
 import { createQuoteRoutes } from "./presentation/routes/quote.routes";
+import { eventBus } from "../../shared/events";
 
 const quoteRepository = new QuoteRepository();
 const serviceRequestRepository = new ServiceRequestRepository();
@@ -16,10 +17,11 @@ const providerRepository = new ProviderRepository();
 const createQuoteUseCase = new CreateQuoteUseCase(
     quoteRepository,
     serviceRequestRepository,
-    providerRepository
+    providerRepository,
+    eventBus
 );
 const getQuoteUseCase = new GetQuoteUseCase(quoteRepository);
-const editQuoteUseCase = new EditQuoteUseCase(quoteRepository);
+const editQuoteUseCase = new EditQuoteUseCase(quoteRepository, serviceRequestRepository, eventBus);
 const getProviderQuotesUseCase = new GetProviderQuotesUseCase(quoteRepository);
 const getQuotesByRequestIdUseCase = new GetQuotesByRequestIdUseCase(quoteRepository);
 

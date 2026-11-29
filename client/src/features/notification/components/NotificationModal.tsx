@@ -1,4 +1,4 @@
-import { Bell, BellOff, Wallet, X } from "lucide-react";
+import { Bell, BellOff, ClipboardCheck, Wallet, X } from "lucide-react";
 import {
     formatNotificationTimestamp,
     type NotificationListItem,
@@ -104,7 +104,7 @@ export const NotificationModal = ({
                                 You&apos;re all caught up!
                             </p>
                             <p className="text-xs text-gray-500 mt-1 max-w-[220px]">
-                                New wallet updates and alerts will appear here.
+                                New order updates, wallet alerts, and activity will appear here.
                             </p>
                         </div>
                     ) : (
@@ -113,7 +113,15 @@ export const NotificationModal = ({
                                 notification.createdAt
                             );
                             const isWalletNotification =
-                                notification.type === "WALLET_CREDITED";
+                                notification.type === "WALLET_CREDITED" ||
+                                notification.type === "PAYMENT_SETTLED";
+                            const isOrderNotification =
+                                notification.type === "ORDER_UPDATED" ||
+                                notification.type === "QUOTE_RECEIVED" ||
+                                notification.type === "QUOTE_UPDATED" ||
+                                notification.type === "REVIEW_REPLY" ||
+                                notification.type === "PROVIDER_STATUS_UPDATED" ||
+                                notification.type === "PROVIDER_APPLICATION";
                             const canMarkSingleRead =
                                 !isRead && Boolean(notification.id) && Boolean(onMarkAsRead);
 
@@ -135,11 +143,15 @@ export const NotificationModal = ({
                                         className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                                             isWalletNotification
                                                 ? "bg-emerald-50 text-emerald-600"
+                                                : isOrderNotification
+                                                ? "bg-indigo-50 text-indigo-600"
                                                 : "bg-gray-100 text-gray-600"
                                         }`}
                                     >
                                         {isWalletNotification ? (
                                             <Wallet className="w-4 h-4" />
+                                        ) : isOrderNotification ? (
+                                            <ClipboardCheck className="w-4 h-4" />
                                         ) : (
                                             <Bell className="w-4 h-4" />
                                         )}

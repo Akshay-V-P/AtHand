@@ -5,11 +5,17 @@ import { ServiceRequestStatus } from "../../../service-request/domain/enums/Serv
 import { IServiceRequestRepository } from "../../../service-request/domain/repositories/IServiceRequestRepository";
 import { AppError } from "../../../../shared/errors/AppError";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { OrderStatusEvent } from "../../../../shared/events/EventPayloads";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { UserRole } from "../../../auth/domain/enum/UserRole";
+import { extractEntityId, publishOrderSync, resolveProviderUserId } from "../utils/orderActorHelpers";
 
 export class CustomerEstimateDecisionUseCase {
     constructor(
         private orderRepository: OrderRepository,
-        private serviceRequestRepository?: IServiceRequestRepository
+        private serviceRequestRepository?: IServiceRequestRepository,
+        private readonly eventBus?: IEventBus
     ) { }
 
     async execute(data: {
@@ -35,7 +41,8 @@ export class CustomerEstimateDecisionUseCase {
         }
 
         const now = new Date();
-        const requestId = (order.requestId as any)?._id?.toString() || order.requestId?.toString();
+        const requestId = extractEntityId(order.requestId);
+        const providerUserId = await resolveProviderUserId(order.providerId);
 
         if (data.action === 'APPROVE') {
             const updated = await this.orderRepository.update(data.orderId, {
@@ -58,6 +65,23 @@ export class CustomerEstimateDecisionUseCase {
                 }
             }
 
+            if (providerUserId) {
+                this.eventBus?.publish<OrderStatusEvent>(
+                    EVENT_TYPES.ORDER_STATUS_EVENT,
+                    {
+                        userId: providerUserId,
+                        recipientRole: UserRole.PROVIDER,
+                        status: "Estimate approved",
+                        orderNumber: updated.orderNumber,
+                        title: "Repair estimate approved",
+                        message: `Customer approved your repair estimate for order #${updated.orderNumber}.`,
+                        data: { orderId: updated.id, orderNumber: updated.orderNumber },
+                    }
+                );
+            }
+
+            await publishOrderSync(this.eventBus, updated, "UPDATED", ServiceRequestStatus.IN_PROGRESS);
+
             return updated;
         } else {
             
@@ -71,6 +95,23 @@ export class CustomerEstimateDecisionUseCase {
                 }
             });
             if (!updated) throw new AppError("Failed to decline estimate", HttpStatus.INTERNAL_SERVER_ERROR);
+
+            if (providerUserId) {
+                this.eventBus?.publish<OrderStatusEvent>(
+                    EVENT_TYPES.ORDER_STATUS_EVENT,
+                    {
+                        userId: providerUserId,
+                        recipientRole: UserRole.PROVIDER,
+                        status: "Estimate declined",
+                        orderNumber: updated.orderNumber,
+                        title: "Repair estimate declined",
+                        message: `Customer declined the repair estimate for order #${updated.orderNumber}.`,
+                        data: { orderId: updated.id, orderNumber: updated.orderNumber },
+                    }
+                );
+            }
+
+            await publishOrderSync(this.eventBus, updated, "REJECTED");
 
             return updated;
         }

@@ -1,6 +1,8 @@
 import { eventBus } from "../../shared/events";
 import { SocketGateway } from "../../shared/infrastructure/services/realtime/SocketGateway";
 import { authMiddleware } from "../auth/container";
+import { AdminNotificationListener } from "./application/listeners/AdminNotificationListener";
+import { OrderStatusListener } from "./application/listeners/OrderStatusListener";
 import { WalletCreditedListener } from "./application/listeners/WalletCreditedListener";
 import { CreateNotificationUseCase } from "./application/usecases/CreateNotificationUseCase";
 import { DeleteNotificationUseCase } from "./application/usecases/DeleteNotificationUseCase";
@@ -39,11 +41,27 @@ export function initalizeNotificationModule(socketGateway: SocketGateway) {
     createNotificationUseCase
   );
 
+  const orderStatusListener = new OrderStatusListener(
+    eventBus, 
+    notificationPublisher,
+    createNotificationUseCase
+  )
+
+  const adminNotificationListener = new AdminNotificationListener(
+    eventBus,
+    notificationPublisher,
+    createNotificationUseCase
+  );
+
   walletCreditedListener.register();
+  orderStatusListener.register();
+  adminNotificationListener.register();
 
   return {
     notificationPublisher,
     walletCreditedListener,
+    orderStatusListener,
+    adminNotificationListener,
   };
 }
 

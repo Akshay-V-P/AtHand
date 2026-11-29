@@ -6,6 +6,7 @@ import type { RootState } from '../../../../store/store';
 import toast from 'react-hot-toast';
 import { providerServiceApi } from '../api/providerServiceApi';
 import { quoteApi } from '../api/quoteApi';
+import { useRealtimeEvents } from '@/shared/hooks/useRealtimeEvents';
 
 export default function RequestInbox() {
     const provider = useSelector((state: RootState) => state.provider);
@@ -16,20 +17,28 @@ export default function RequestInbox() {
     const [activeFilter, setActiveFilter] = useState<'ALL' | 'DIRECT' | 'EMERGENCY' | 'FLEXIBLE' | 'IN_REVIEW'>('ALL');
     const navigate = useNavigate();
 
+    const fetchMyQuotes = async () => {
+        if (!provider.id) return;
+        try {
+            const res = await quoteApi.getProviderQuotes(provider.id, 1, 1000);
+            setMyQuotes(res.data?.data?.data || []);
+        } catch (err) {
+            console.error("Could not fetch quotes", err);
+        }
+    };
+
     useEffect(() => {
         if (provider.id && provider.location?.coordinates?.coordinates && provider.serviceCategory) {
             fetchNearbyRequests();
         }
         if (provider.id) {
-            quoteApi.getProviderQuotes(provider.id, 1, 1000)
-                .then(res => setMyQuotes(res.data?.data?.data || []))
-                .catch(err => console.error("Could not fetch quotes", err));
+            fetchMyQuotes();
         }
     }, [provider.id]);
 
-    const fetchNearbyRequests = async () => {
+    const fetchNearbyRequests = async (silent = false) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const lat = provider.location?.coordinates.coordinates[0];
             const lng = provider.location?.coordinates.coordinates[1];
             const radius = provider.serviceRadius || 10;
@@ -41,16 +50,34 @@ export default function RequestInbox() {
             if (lat && lng) {
                 const res = await providerServiceApi.getServiceRequests({ lat, lng, radius, categoryId })
                 setRequests(res.data?.data || []);
-            } else {
+            } else if (!silent) {
                 throw new Error("Failed to fetch location")
             }
         } catch (error: any) {
             console.error(error);
-            toast.error(error.message || 'Failed to fetch nearby requests');
+            if (!silent) {
+                toast.error(error.message || 'Failed to fetch nearby requests');
+            }
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
+
+    const syncInbox = () => {
+        if (provider.id && provider.location?.coordinates?.coordinates && provider.serviceCategory) {
+            void fetchNearbyRequests(true);
+        }
+        if (provider.id) {
+            void fetchMyQuotes();
+        }
+    };
+
+    useRealtimeEvents(
+        ['service-request:sync', 'quote:sync', 'order:sync'],
+        syncInbox,
+        syncInbox,
+        Boolean(provider.id)
+    );
 
     const getUrgencyBadgeColor = (urgency: string) => {
         switch (urgency) {

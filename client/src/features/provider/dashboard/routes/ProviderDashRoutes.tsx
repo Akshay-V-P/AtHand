@@ -9,6 +9,8 @@ import RequestReviewQuote from "../pages/RequestReviewQuote";
 import ActiveRepairs from "../pages/ActiveRepairs";
 import ManageRepairOrder from "../pages/ManageRepairOrder";
 import ProviderWalletPage from "../pages/ProviderWalletPage";
+import ProviderAccountPage from "../pages/ProviderAccountPage";
+import ProviderReviewsPage from "../pages/ProviderReviewsPage";
 
 export const ProviderDashRoutes: RouteObject[] = [
     {
@@ -53,6 +55,14 @@ export const ProviderDashRoutes: RouteObject[] = [
             {
                 path: "/provider/dashboard/earnings",
                 element: <ProviderWalletPage />
+            },
+            {
+                path: "/provider/dashboard/account",
+                element: <ProviderAccountPage />
+            },
+            {
+                path: "/provider/dashboard/reviews",
+                element: <ProviderReviewsPage />
             }
         ]
     }

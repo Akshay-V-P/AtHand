@@ -1,4 +1,5 @@
 import { ILocationDetails } from "../../domain/entities/ProviderDraft";
+import { ProviderAvailability } from "../../domain/entities/Provider";
 import { ProviderStatus } from "../../domain/enums/ProviderStatus";
 
 export interface IProviderUpdateData {
@@ -14,6 +15,9 @@ export interface IProviderUpdateData {
     averageRating?: number,
     totalReview?: number,
     completedJobs?: number,
+    about?: string,
+    availability?: ProviderAvailability,
+    avgResponseTime?: string,
 }
 
 export interface UpdateProviderDto {

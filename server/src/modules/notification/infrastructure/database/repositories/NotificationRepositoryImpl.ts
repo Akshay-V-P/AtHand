@@ -65,6 +65,10 @@ export class NotificationRepositoryImpl
       recipientId: options.recipientId,
     };
 
+    if (options.recipientRole) {
+      filter.recipientRole = options.recipientRole;
+    }
+
     if (typeof options.isRead === "boolean") {
       filter.isRead = options.isRead;
     }
@@ -86,9 +90,13 @@ export class NotificationRepositoryImpl
     };
   }
 
-  async countUnreadByRecipientId(recipientId: string): Promise<number> {
+  async countUnreadByRecipientId(recipientId: string, recipientRole?: UserRole): Promise<number> {
     if (!isValidObjectId(recipientId)) return 0;
-    return NotificationModel.countDocuments({ recipientId, isRead: false });
+    const filter: Record<string, unknown> = { recipientId, isRead: false };
+    if (recipientRole) {
+      filter.recipientRole = recipientRole;
+    }
+    return NotificationModel.countDocuments(filter);
   }
 
   async markAsRead(id: string, recipientId: string): Promise<Notification | null> {
@@ -109,11 +117,16 @@ export class NotificationRepositoryImpl
     return NotificationDbMapper.toDomain(existing);
   }
 
-  async markAllAsRead(recipientId: string): Promise<number> {
+  async markAllAsRead(recipientId: string, recipientRole?: UserRole): Promise<number> {
     if (!isValidObjectId(recipientId)) return 0;
 
+    const filter: Record<string, unknown> = { recipientId, isRead: false };
+    if (recipientRole) {
+      filter.recipientRole = recipientRole;
+    }
+
     const result = await NotificationModel.updateMany(
-      { recipientId, isRead: false },
+      filter,
       { $set: { isRead: true, readAt: new Date() } }
     );
 

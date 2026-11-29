@@ -4,9 +4,17 @@ import { IOrder } from "../../domain/entities/OrderEntity";
 import { OrderStatus } from "../../domain/enums/OrderStatus";
 import { AppError } from "../../../../shared/errors/AppError";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { OrderStatusEvent } from "../../../../shared/events/EventPayloads";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { UserRole } from "../../../auth/domain/enum/UserRole";
+import { extractEntityId, publishOrderSync, resolveProviderUserId } from "../utils/orderActorHelpers";
 
 export class SubmitOrderReviewUseCase {
-    constructor(private orderRepository: OrderRepository) { }
+    constructor(
+        private orderRepository: OrderRepository,
+        private readonly eventBus?: IEventBus
+    ) { }
 
     async execute(data: {
         orderId: string;
@@ -41,7 +49,7 @@ export class SubmitOrderReviewUseCase {
         if (!updated) throw new AppError("Failed to submit review", HttpStatus.INTERNAL_SERVER_ERROR);
 
        
-        const providerId = (order.providerId as any)?._id?.toString() || order.providerId?.toString();
+        const providerId = extractEntityId(order.providerId);
         if (providerId) {
             const provider = await ProviderModel.findById(providerId);
             if (provider) {
@@ -56,6 +64,24 @@ export class SubmitOrderReviewUseCase {
                 });
             }
         }
+
+        const providerUserId = await resolveProviderUserId(order.providerId);
+        if (providerUserId) {
+            this.eventBus?.publish<OrderStatusEvent>(
+                EVENT_TYPES.ORDER_STATUS_EVENT,
+                {
+                    userId: providerUserId,
+                    recipientRole: UserRole.PROVIDER,
+                    status: "Review received",
+                    orderNumber: updated.orderNumber,
+                    title: "New customer review",
+                    message: `You received a ${data.rating}-star review on order #${updated.orderNumber}.`,
+                    data: { orderId: updated.id, orderNumber: updated.orderNumber, rating: data.rating },
+                }
+            );
+        }
+
+        await publishOrderSync(this.eventBus, updated, "UPDATED");
 
         return updated;
     }

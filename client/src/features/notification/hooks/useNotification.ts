@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { socket } from "@/shared/services/socket/socket";
 import { useAppSelector } from "@/hooks/storeHook";
+import type { UserRole } from "@/features/auth/enums/UserRole";
 import { notificationApi } from "../api/notificationApi";
 import {
     getNotificationId,
@@ -15,28 +16,44 @@ const DEFAULT_NOTIFICATION_PARAMS: Required<Pick<GetNotificationsParams, "page" 
     limit: 20,
 };
 
+export interface UseNotificationsOptions {
+    role?: UserRole;
+}
+
 export const notificationQueryKeys = {
     all: ["notifications"] as const,
     list: (params?: GetNotificationsParams) =>
         [...notificationQueryKeys.all, "list", params ?? DEFAULT_NOTIFICATION_PARAMS] as const,
 };
 
-export const useNotifications = () => {
-    const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+export const useNotifications = (options?: UseNotificationsOptions) => {
+    const role = options?.role;
+    const authState = useAppSelector((state) => state.auth);
+    const adminState = useAppSelector((state) => state.admin);
+    const isAdminContext = role === "ADMIN";
+    const isAuthenticated = isAdminContext
+        ? adminState.isAuthenticated
+        : authState.isAuthenticated;
+    const activeUserId = isAdminContext ? adminState.admin?.id : authState.user?.id;
     const queryClient = useQueryClient();
+    const queryParams = useMemo<GetNotificationsParams>(
+        () => ({
+            ...DEFAULT_NOTIFICATION_PARAMS,
+            ...(role ? { role } : {}),
+        }),
+        [role]
+    );
     const listQueryKey = useMemo(
-        () => notificationQueryKeys.list(DEFAULT_NOTIFICATION_PARAMS),
-        []
+        () => notificationQueryKeys.list(queryParams),
+        [queryParams]
     );
     const wasDisconnectedRef = useRef(false);
-    const prevUserIdRef = useRef<string | undefined>(user?.id);
+    const prevUserIdRef = useRef<string | undefined>(activeUserId);
 
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: listQueryKey,
         queryFn: async () => {
-            const response = await notificationApi.getNotifications(
-                DEFAULT_NOTIFICATION_PARAMS
-            );
+            const response = await notificationApi.getNotifications(queryParams);
             return response.data.data;
         },
         enabled: isAuthenticated,
@@ -48,17 +65,17 @@ export const useNotifications = () => {
     // Clear cached notifications on logout or account switch
     useEffect(() => {
         if (!isAuthenticated) {
-            queryClient.removeQueries({ queryKey: notificationQueryKeys.all });
+            queryClient.removeQueries({ queryKey: listQueryKey });
             prevUserIdRef.current = undefined;
             return;
         }
 
-        if (prevUserIdRef.current && user?.id && prevUserIdRef.current !== user.id) {
-            queryClient.removeQueries({ queryKey: notificationQueryKeys.all });
+        if (prevUserIdRef.current && activeUserId && prevUserIdRef.current !== activeUserId) {
+            queryClient.removeQueries({ queryKey: listQueryKey });
         }
 
-        prevUserIdRef.current = user?.id;
-    }, [isAuthenticated, user?.id, queryClient]);
+        prevUserIdRef.current = activeUserId;
+    }, [isAuthenticated, activeUserId, queryClient, listQueryKey]);
 
     // Listen for real-time notifications and sync missed ones after socket reconnect
     useEffect(() => {
@@ -68,6 +85,10 @@ export const useNotifications = () => {
         }
 
         const handleNotification = (incoming: NotificationPayload) => {
+            if (role && incoming.recipientRole && incoming.recipientRole !== role) {
+                return;
+            }
+
             queryClient.setQueryData<PaginatedNotificationsResponse>(
                 listQueryKey,
                 (current) => {
@@ -133,11 +154,11 @@ export const useNotifications = () => {
             socket.off("disconnect", handleDisconnect);
             socket.off("connect", handleConnect);
         };
-    }, [isAuthenticated, listQueryKey, queryClient]);
+    }, [isAuthenticated, listQueryKey, queryClient, role]);
 
     const markAsReadMutation = useMutation({
         mutationFn: async (id: string) => {
-            const response = await notificationApi.markAsRead(id);
+            const response = await notificationApi.markAsRead(id, role);
             return response.data.data;
         },
         onMutate: async (id: string) => {
@@ -184,7 +205,7 @@ export const useNotifications = () => {
 
     const markAllAsReadMutation = useMutation({
         mutationFn: async () => {
-            const response = await notificationApi.markAllAsRead();
+            const response = await notificationApi.markAllAsRead(role);
             return response.data.data;
         },
         onMutate: async () => {

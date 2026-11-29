@@ -9,12 +9,18 @@ import { NotFoundError } from "../../../../shared/errors/NotFoundError";
 import { BadRequestError } from "../../../../shared/errors/BadRequestError";
 import { UnauthorizedError } from "../../../../shared/errors/UnauthorizedError";
 import { ServiceRequestStatus } from "../../../service-request/domain/enums/ServiceRequestStatus";
+import { IEventBus } from "../../../../shared/events/IEventBus";
+import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
+import { OrderStatusEvent, QuoteSyncEvent } from "../../../../shared/events/EventPayloads";
+import { UserRole } from "../../../auth/domain/enum/UserRole";
+import { extractEntityId, resolveProviderUserId } from "../../../order/application/utils/orderActorHelpers";
 
 export class CreateQuoteUseCase implements IUsecase<CreateQuoteDto, Quote> {
     constructor(
         private quoteRepository: IQuoteRepository,
         private serviceRequestRepository: IServiceRequestRepository,
-        private providerRepository: IProviderRepository
+        private providerRepository: IProviderRepository,
+        private readonly eventBus?: IEventBus
     ) { }
 
     async execute(dto: CreateQuoteDto): Promise<Quote> {
@@ -58,6 +64,43 @@ export class CreateQuoteUseCase implements IUsecase<CreateQuoteDto, Quote> {
             dto.includeWarrenty
         );
 
-        return await this.quoteRepository.create(quote);
+        const savedQuote = await this.quoteRepository.create(quote);
+
+        const customerUserId = extractEntityId(serviceRequest.userId);
+        const providerUserId = await resolveProviderUserId(savedQuote.providerId);
+        const userIds = [customerUserId, providerUserId].filter((id): id is string => Boolean(id));
+
+        if (userIds.length > 0) {
+            this.eventBus?.publish<QuoteSyncEvent>(
+                EVENT_TYPES.QUOTE_SYNC,
+                {
+                    userIds,
+                    action: "CREATED",
+                    requestId: dto.requestId,
+                    quoteId: savedQuote.id,
+                    status: savedQuote.status,
+                }
+            );
+        }
+
+        if (customerUserId) {
+            this.eventBus?.publish<OrderStatusEvent>(
+                EVENT_TYPES.ORDER_STATUS_EVENT,
+                {
+                    userId: customerUserId,
+                    recipientRole: UserRole.USER,
+                    type: "QUOTE_RECEIVED",
+                    status: "Quote received",
+                    title: "New quote received",
+                    message: `You received a new quote of ₹${savedQuote.estimatedTotal} for "${serviceRequest.title}".`,
+                    data: {
+                        requestId: dto.requestId,
+                        quoteId: savedQuote.id,
+                    },
+                }
+            );
+        }
+
+        return savedQuote;
     }
 }

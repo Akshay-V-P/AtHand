@@ -1,13 +1,19 @@
+import type { UserRole } from "@/features/auth/enums/UserRole";
+
 export interface NotificationPayloadData {
     transactionId?: string;
+    orderId?: string;
+    orderNumber?: string;
+    rating?: number;
     amount?: string | number;
     balanceAfter?: string | number;
+    [key: string]: unknown;
 }
 
 export interface NotificationPayload {
     id?: string;
     recipientId?: string;
-    recipientRole?: string;
+    recipientRole?: UserRole;
     type: string;
     title?: string;
     message: string;
@@ -28,6 +34,7 @@ export interface GetNotificationsParams {
     page?: number;
     limit?: number;
     isRead?: boolean;
+    role?: UserRole;
 }
 
 export interface PaginatedNotificationsResponse {
@@ -51,9 +58,13 @@ export const getNotificationId = (
         notification.createdAt instanceof Date
             ? notification.createdAt.toISOString()
             : String(notification.createdAt ?? "");
-    const transactionId = notification.data?.transactionId ?? "";
+    const referenceId =
+        notification.data?.transactionId ??
+        notification.data?.orderId ??
+        notification.data?.orderNumber ??
+        "";
 
-    return `${notification.type}-${transactionId}-${timestamp}-${index}`;
+    return `${notification.type}-${referenceId}-${timestamp}-${index}`;
 };
 
 export const formatNotificationTimestamp = (
