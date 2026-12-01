@@ -55,3 +55,55 @@ export interface OrderSyncEvent {
     requestId?: string;
     status?: string;
 }
+
+export interface ChatMessageEventPayload {
+    id: string;
+    conversationId: string;
+    senderId: string;
+    senderRole: string;
+    senderName?: string;
+    messageType: string;
+    content: string;
+    attachments?: Array<{
+        key: string;
+        fileName?: string;
+        mimeType?: string;
+    }>;
+    clientMessageId?: string;
+    createdAt: string;
+}
+
+export interface ChatMessageSentEvent {
+    conversationId: string;
+    contextType: string;
+    contextId: string;
+    participantUserIds: string[];
+    message: ChatMessageEventPayload;
+}
+
+export interface ChatConversationReadEvent {
+    conversationId: string;
+    contextType: string;
+    contextId: string;
+    participantUserIds: string[];
+    readByUserId: string;
+    readAt: string;
+}
+
+export interface ChatConversationUpdatedEvent {
+    conversationId: string;
+    contextType: string;
+    contextId: string;
+    participantUserIds: string[];
+    status: string;
+    isWritable: boolean;
+    metadata?: Record<string, unknown>;
+}
+
+export interface TicketSyncEvent {
+    userIds: string[];
+    action: RealtimeSyncAction;
+    ticketId: string;
+    status?: string;
+    assignedAdminId?: string;
+}

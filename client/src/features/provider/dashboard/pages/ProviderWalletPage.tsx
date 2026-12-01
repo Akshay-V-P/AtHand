@@ -1,13 +1,17 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useProviderWallet } from "@/features/wallet/hooks/useWallet";
 import { useProviderTransactions } from "@/features/wallet/hooks/useWalletTransaction";
 import { TransactionHistoryTable } from "@/features/wallet/components/TransactionHistoryTable";
 import type { WalletTransactionType } from "@/features/wallet/types/wallet.types";
-import { DollarSign, TrendingUp, ShieldCheck, RefreshCw, AlertCircle, Briefcase } from "lucide-react";
+import { CreateTicketModal } from "@/features/tickets";
+import { DollarSign, TrendingUp, ShieldCheck, RefreshCw, AlertCircle, Briefcase, LifeBuoy } from "lucide-react";
 
 const ProviderWalletPage = () => {
+    const navigate = useNavigate();
     const [page, setPage] = useState(1);
     const [typeFilter, setTypeFilter] = useState<WalletTransactionType | undefined>(undefined);
+    const [isTicketOpen, setIsTicketOpen] = useState(false);
 
     const {
         data: wallet,
@@ -78,11 +82,21 @@ const ProviderWalletPage = () => {
     return (
         <div className="max-w-7xl mx-auto p-6 sm:p-8 space-y-8">
             {/* Page Header */}
-            <div>
-                <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Provider Wallet & Earnings</h1>
-                <p className="text-sm text-gray-500 mt-1">
-                    Track your business earnings, payouts, and service revenue.
-                </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Provider Wallet & Earnings</h1>
+                    <p className="text-sm text-gray-500 mt-1">
+                        Track your business earnings, payouts, and service revenue.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setIsTicketOpen(true)}
+                    className="px-4 py-2.5 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-xs font-bold text-gray-700 inline-flex items-center gap-2 self-start sm:self-auto cursor-pointer shadow-2xs"
+                >
+                    <LifeBuoy size={15} className="text-amber-600" />
+                    Report Wallet / Payout Issue
+                </button>
             </div>
 
             {/* Metrics Grid */}
@@ -170,6 +184,15 @@ const ProviderWalletPage = () => {
                 onTypeFilterChange={handleTypeFilterChange}
                 isLoading={isTxLoading}
                 emptyMessage="No provider earnings or transactions yet"
+            />
+
+            <CreateTicketModal
+                isOpen={isTicketOpen}
+                onClose={() => setIsTicketOpen(false)}
+                reporterRole="PROVIDER"
+                defaultCategory="WALLET"
+                defaultReferenceId={wallet?.id}
+                onCreated={(ticket) => navigate(`/provider/dashboard/tickets/${ticket.id}`)}
             />
         </div>
     );

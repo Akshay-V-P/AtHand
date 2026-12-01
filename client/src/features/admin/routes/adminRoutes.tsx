@@ -12,6 +12,8 @@ import ProviderPerformanceMetrics from "../pages/ProviderPerformanceMetrics";
 import ServiceCategories from "../pages/ServiceCategories";
 import UserManagement from "@/features/admin/pages/UserManagement";
 import AdminTransactionsPage from "../pages/AdminTransactionsPage";
+import ResolutionCenterPage from "../pages/ResolutionCenterPage";
+import AdminTicketDetailPage from "../pages/AdminTicketDetailPage";
 
 const adminRoutes: RouteObject[] = [
     {
@@ -60,6 +62,14 @@ const adminRoutes: RouteObject[] = [
                     {
                         path: "/admin/transactions",
                         element: <AdminTransactionsPage />
+                    },
+                    {
+                        path: "/admin/resolution-center",
+                        element: <ResolutionCenterPage />
+                    },
+                    {
+                        path: "/admin/resolution-center/:id",
+                        element: <AdminTicketDetailPage />
                     }
                 ],
             },

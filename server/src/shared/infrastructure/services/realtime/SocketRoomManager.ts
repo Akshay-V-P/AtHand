@@ -12,4 +12,16 @@ export class SocketRoomManager{
     leaveUserRoom(socket: Socket, userId: string): void{
         socket.leave(this.getUserRoom(userId))
     }
+
+    getConversationRoom(conversationId: string): string{
+        return `conversation:${conversationId}`
+    }
+
+    joinConversationRoom(socket: Socket, conversationId: string): void{
+        socket.join(this.getConversationRoom(conversationId))
+    }
+
+    leaveConversationRoom(socket: Socket, conversationId: string): void{
+        socket.leave(this.getConversationRoom(conversationId))
+    }
 }

@@ -1,14 +1,18 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useCustomerWallet } from "@/features/wallet/hooks/useWallet";
 import { useCustomerTransactions } from "@/features/wallet/hooks/useWalletTransaction";
 import { AddMoneyModal } from "@/features/wallet/components/AddMoneyModal";
 import { TransactionHistoryTable } from "@/features/wallet/components/TransactionHistoryTable";
 import type { WalletTransactionType } from "@/features/wallet/types/wallet.types";
-import { Plus, RefreshCw, AlertCircle, ShieldCheck } from "lucide-react";
+import { CreateTicketModal } from "@/features/tickets";
+import { Plus, RefreshCw, AlertCircle, ShieldCheck, LifeBuoy } from "lucide-react";
 
 
 const CustomerWalletPage = () => {
+    const navigate = useNavigate();
     const [isAddMoneyOpen, setIsAddMoneyOpen] = useState(false);
+    const [isTicketOpen, setIsTicketOpen] = useState(false);
     const [page, setPage] = useState(1);
     const [typeFilter, setTypeFilter] = useState<WalletTransactionType | undefined>(undefined);
 
@@ -106,6 +110,14 @@ const CustomerWalletPage = () => {
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                         <button
                             type="button"
+                            onClick={() => setIsTicketOpen(true)}
+                            className="flex items-center justify-center gap-2 px-4 py-3.5 bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold rounded-2xl border border-white/15 transition-all cursor-pointer"
+                        >
+                            <LifeBuoy className="w-4 h-4" />
+                            <span>Report Issue</span>
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => setIsAddMoneyOpen(true)}
                             className="flex items-center justify-center gap-2 px-6 py-3.5 bg-red-600 hover:bg-red-700 active:scale-95 text-white text-sm font-bold rounded-2xl shadow-lg shadow-red-600/30 transition-all cursor-pointer"
                         >
@@ -137,6 +149,15 @@ const CustomerWalletPage = () => {
                     walletId={wallet.id}
                 />
             )}
+
+            <CreateTicketModal
+                isOpen={isTicketOpen}
+                onClose={() => setIsTicketOpen(false)}
+                reporterRole="CUSTOMER"
+                defaultCategory="WALLET"
+                defaultReferenceId={wallet?.id}
+                onCreated={(ticket) => navigate(`/account/tickets/${ticket.id}`)}
+            />
         </div>
     );
 };

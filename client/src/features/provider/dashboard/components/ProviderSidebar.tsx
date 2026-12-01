@@ -1,5 +1,5 @@
 // components/Sidebar.jsx
-import { LayoutDashboard, Inbox, Wrench, Briefcase, Star, DollarSign, User, HelpCircle, LogOut } from 'lucide-react';
+import { LayoutDashboard, Inbox, Wrench, Briefcase, Star, DollarSign, User, LifeBuoy, HelpCircle, LogOut } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 export default function Sidebar() {
@@ -10,6 +10,7 @@ export default function Sidebar() {
     { name: 'My Services', icon: Briefcase, to: '/provider/dashboard/services' },
     { name: 'Reviews', icon: Star, to: '/provider/dashboard/reviews' },
     { name: 'Wallet & Earnings', icon: DollarSign, to: '/provider/dashboard/wallet' },
+    { name: 'Support & Tickets', icon: LifeBuoy, to: '/provider/dashboard/tickets' },
     { name: 'Account', icon: User, to: '/provider/dashboard/account' },
 
   ];
