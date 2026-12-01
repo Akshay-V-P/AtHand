@@ -20,4 +20,5 @@ export interface IProviderRepository {
     create(provider: Provider): Promise<Provider>;
     update(id: string, updateData: IProviderUpdateData): Promise<Provider | null>;
     findCount(filter?: ProviderFilter): Promise<number>;
+    incrementProfileViews?(providerId: string): Promise<void>;
 }

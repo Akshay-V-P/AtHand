@@ -96,6 +96,16 @@ export class CustomerEstimateDecisionUseCase {
             });
             if (!updated) throw new AppError("Failed to decline estimate", HttpStatus.INTERNAL_SERVER_ERROR);
 
+            if (requestId && this.serviceRequestRepository) {
+                try {
+                    await this.serviceRequestRepository.update(requestId, {
+                        status: ServiceRequestStatus.CANCELLED
+                    });
+                } catch {
+                    // Non-fatal sync error
+                }
+            }
+
             if (providerUserId) {
                 this.eventBus?.publish<OrderStatusEvent>(
                     EVENT_TYPES.ORDER_STATUS_EVENT,
@@ -111,7 +121,7 @@ export class CustomerEstimateDecisionUseCase {
                 );
             }
 
-            await publishOrderSync(this.eventBus, updated, "REJECTED");
+            await publishOrderSync(this.eventBus, updated, "REJECTED", ServiceRequestStatus.CANCELLED);
 
             return updated;
         }

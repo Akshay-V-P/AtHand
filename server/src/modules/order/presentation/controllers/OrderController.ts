@@ -79,10 +79,20 @@ export class OrderController {
             const customerId = req.user?.id;
             if (!customerId) throw new AppError("Unauthorized", HttpStatus.UNAUTHORIZED);
 
-            const page = parseInt(req.query.page as string) || 1;
-            const limit = parseInt(req.query.limit as string) || 20;
+            const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+            const limit = Math.max(1, Math.min(50, parseInt(req.query.limit as string, 10) || 20));
+            const rawScope =
+                typeof req.query.scope === "string" ? req.query.scope.trim().toLowerCase() : undefined;
+            const scope = rawScope === "active" || rawScope === "history" ? rawScope : undefined;
+            const status =
+                typeof req.query.status === "string" && req.query.status.trim()
+                    ? req.query.status.trim()
+                    : undefined;
 
-            const result = await this.getOrderUseCase.getCustomerOrders(customerId, page, limit);
+            const result = await this.getOrderUseCase.getCustomerOrders(customerId, page, limit, {
+                scope,
+                status,
+            });
             ResponseHandler.success(res, HttpStatus.OK, "Customer orders retrieved successfully", result);
         } catch (error: any) {
             next(error);

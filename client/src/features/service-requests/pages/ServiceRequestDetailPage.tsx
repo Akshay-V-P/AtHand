@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { serviceRequestApi } from '../api/serviceRequestApi';
 import { orderApi } from '@/features/orders/api/orderApi';
 import type { ServiceRequest, Quote } from '../dtos/ServiceRequestDTOs';
@@ -144,6 +144,8 @@ const getInitials = (name: string | undefined): string => {
 const ServiceRequestDetailPage = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
+    const backTarget = (location.state as { from?: string } | null)?.from || '/service-requests';
     const user = useAppSelector((state) => state.auth.user);
 
     // Data States
@@ -264,7 +266,7 @@ const ServiceRequestDetailPage = () => {
         } catch (error: any) {
             if (!silent) {
                 toast.error(error.message || 'Failed to fetch request details');
-                navigate('/service-requests');
+                navigate(backTarget);
             }
         } finally {
             if (!silent) setIsLoading(false);
@@ -762,9 +764,9 @@ const ServiceRequestDetailPage = () => {
             <div className="flex flex-col md:flex-row items-start gap-4 sm:gap-6">
                 {/* Back Arrow - Exactly on the left of the card as in user's design */}
                 <button
-                    onClick={() => navigate('/service-requests')}
+                    onClick={() => navigate(backTarget)}
                     className="p-3 bg-white/90 hover:bg-white text-gray-700 hover:text-black rounded-full shadow-xs hover:shadow transition-all border border-gray-100 shrink-0 mt-3 md:mt-6 cursor-pointer"
-                    title="Back to Service Requests"
+                    title="Back"
                 >
                     <ArrowLeft size={22} />
                 </button>

@@ -44,4 +44,5 @@ export interface GetServiceRequestsDTO {
     page: number;
     limit: number;
     status?: ServiceRequestStatus;
+    statuses?: ServiceRequestStatus[];
 }

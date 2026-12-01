@@ -1,14 +1,20 @@
 import { Router } from "express";
 import { validate } from "../../../../shared/middleware/ValidationMiddleware";
 import { AdminProvMangeControllerType } from "../../container";
+import { AdminAuthMiddleware } from "../../../auth/presentation/middlewares/AdminAuthMiddleware";
 import { ROUTES } from "../constants/ROUTES";
 import {
     adminUpdateProviderServiceSchema,
     blockProviderServiceSchema,
 } from "../validators/providerServiceAdmin.schema";
 
-export const createAdminProviderManageRoutes = (controllers: AdminProvMangeControllerType): Router => {
+export const createAdminProviderManageRoutes = (
+    controllers: AdminProvMangeControllerType,
+    adminAuthMiddleware: AdminAuthMiddleware
+): Router => {
     const router = Router();
+
+    router.use(adminAuthMiddleware.execute);
 
     router.get(ROUTES.GET_PROVIDERS, controllers.fetchProvidersController.fetchProviders);
     router.route(ROUTES.PROVIDER)

@@ -5,11 +5,17 @@ export const serviceRequestApi = {
     createRequest: (data: CreateServiceRequestDTO) =>
         api.post("/service-requests", data),
 
-    getRequests: (page: number = 1, limit: number = 10, status?: string) => {
+    getRequests: (
+        page: number = 1,
+        limit: number = 10,
+        status?: string,
+        scope?: 'active' | 'open' | 'history'
+    ) => {
         const params = new URLSearchParams();
         params.append('page', page.toString());
         params.append('limit', limit.toString());
         if (status) params.append('status', status);
+        if (scope) params.append('scope', scope);
         return api.get<{ success: boolean, message: string, data: ServiceRequestPaginatedResponse }>(`/service-requests?${params.toString()}`);
     },
 

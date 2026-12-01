@@ -10,7 +10,8 @@ export class GetUserServiceRequestsUseCase {
             dto.userId,
             dto.page,
             dto.limit,
-            dto.status
+            dto.status,
+            dto.statuses
         );
     }
 }

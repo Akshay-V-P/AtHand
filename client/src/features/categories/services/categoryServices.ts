@@ -1,17 +1,56 @@
-import { categoryApi } from "../api/categoryApi";
+import { categoryApi, type FetchPopularServicesParams } from "../api/categoryApi";
 import { api } from "@/services/axios";
+
+export interface PublicCategoryItem {
+    id: string;
+    name: string;
+    slug: string;
+    description?: string;
+    icon?: string;
+    expertCount: number;
+}
+
+export interface PopularServiceItem {
+    id: string;
+    name: string;
+    description: string;
+    media: string[];
+    startingPrice: number;
+    pricingType: string;
+    categoryId: string;
+    categoryName: string;
+    providerId: string;
+    providerName: string;
+    providerRating: number;
+    providerTotalReviews: number;
+    providerCompletedJobs: number;
+    providerLocation: string;
+    distanceKm?: number;
+}
 
 export interface FetchProvidersParams {
     page?: number;
     limit?: number;
     search?: string;
     categoryId?: string;
+    urgency?: string;
     minRating?: number;
     sort?: string;
     sortOrder?: 'asc' | 'desc';
     lat?: number | null;
     lng?: number | null;
     radius?: number;
+}
+
+export interface NearbyProviderItem {
+    id: string;
+    providerName: string;
+    providerRating: number;
+    providerTotalReviews: number;
+    providerLocation?: string;
+    distanceKm?: number;
+    serviceNames: string[];
+    startingPrice: number;
 }
 
 export interface ProviderAddressInfo {
@@ -126,5 +165,15 @@ export const categoryServices = {
     async fetchCategories() {
         const response = await categoryApi.fetchCategories();
         return response.data;
+    },
+
+    async fetchPublicCategories(): Promise<PublicCategoryItem[]> {
+        const response = await categoryApi.fetchPublicCategories();
+        return response.data?.data ?? [];
+    },
+
+    async fetchPopularServices(params?: FetchPopularServicesParams): Promise<PopularServiceItem[]> {
+        const response = await categoryApi.fetchPopularServices(params);
+        return response.data?.data ?? [];
     }
 };

@@ -25,6 +25,7 @@ import { GetProviderServicesController } from "./presentation/controllers/servic
 import { UnblockProviderServiceController } from "./presentation/controllers/serviceControllers/UnblockProviderServiceController";
 import { UpdateProviderServiceController } from "./presentation/controllers/serviceControllers/UpdateProviderServiceController";
 import { createAdminProviderManageRoutes } from "./presentation/routes/adminProvManage.routes";
+import { adminAuthMiddleware } from "../auth/container";
 import { eventBus } from "../../shared/events";
 
 const providerRepository = new ProviderRepository();
@@ -80,4 +81,4 @@ const controllers = {
 
 export type AdminProvMangeControllerType = typeof controllers;
 
-export const adminProvManageRoutes = createAdminProviderManageRoutes(controllers);
+export const adminProvManageRoutes = createAdminProviderManageRoutes(controllers, adminAuthMiddleware);

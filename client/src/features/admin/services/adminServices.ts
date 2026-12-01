@@ -8,12 +8,17 @@ import type {
     IAdminUpdateProviderServicePayload,
     IGetProviderServicesParams,
 } from "../types/providerService";
+import type {
+    GetCommissionLedgerParams,
+    GetTopProvidersParams,
+} from "../types/finance";
+import type { GetAdminDashboardParams } from "../types/dashboard";
 
 export const adminServices = {
     async getProviders(query?: object) {
         const url = new URLSearchParams();
 
-        for (let [key, value] of Object.entries(query || {})) {
+        for (const [key, value] of Object.entries(query || {})) {
             if (value !== undefined) {
                 url.append(key, String(value));
             }
@@ -64,11 +69,11 @@ export const adminServices = {
         return response;
     },
     async rejectProvider(id: string) {
-        const response = await adminApi.updateProviderStatus(id, { status: "DRAFT" as any });
+        const response = await adminApi.updateProviderStatus(id, { status: "DRAFT" });
         return response;
     },
     async suspendProvider(id: string) {
-        const response = await adminApi.updateProviderStatus(id, { status: "BLOCKED" as any });
+        const response = await adminApi.updateProviderStatus(id, { status: "BLOCKED" });
         return response;
     },
     async unblockProvider(id: string) {
@@ -106,7 +111,7 @@ export const adminServices = {
         }
     },
 
-    async getAllUsers(data: any) {
+    async getAllUsers(data: { page: number; limit: number; search?: string; status?: string; isVerified?: string; sort?: string; sortOrder?: string }) {
         const response = await adminApi.getAllUsers(data.page, data.limit, data.search, data.status, data.isVerified, data.sort, data.sortOrder);
         return response;
     },
@@ -129,5 +134,18 @@ export const adminServices = {
         } else {
             return await adminApi.blockUser(id);
         }
+    },
+
+    async getFinancialSummary(params?: { startDate?: string; endDate?: string }) {
+        return adminApi.getFinancialSummary(params);
+    },
+    async getCommissionLedger(params?: GetCommissionLedgerParams) {
+        return adminApi.getCommissionLedger(params);
+    },
+    async getTopProviders(params?: GetTopProvidersParams) {
+        return adminApi.getTopProviders(params);
+    },
+    async getDashboard(params?: GetAdminDashboardParams) {
+        return adminApi.getDashboard(params);
     }
 };

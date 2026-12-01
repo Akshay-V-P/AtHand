@@ -2,8 +2,25 @@ import mongoose from "mongoose";
 import { PaginatedResult } from "../../../../../shared/application/dtos/PaginatedResultDTO";
 import { createDisplayUrl } from "../../../../../shared/infrastructure/services/s3.service";
 import { IOrder, IOrderReviewReply } from "../../../domain/entities/OrderEntity";
+import { OrderStatus } from "../../../domain/enums/OrderStatus";
 import { OrderModel } from "../models/OrderModel";
 import ProviderModel from "../../../../provider/infrastructure/database/models/ProviderModel";
+
+export type CustomerOrdersScope = "active" | "history";
+
+export interface CustomerOrdersFilterOptions {
+    status?: string;
+    scope?: CustomerOrdersScope;
+}
+
+const TERMINAL_ORDER_STATUSES = [
+    OrderStatus.COMPLETED,
+    OrderStatus.CANCELLED,
+    OrderStatus.CLOSED_WITHOUT_REPAIR,
+    "completed",
+    "cancelled",
+    "closed_without_repair",
+];
 
 export type ProviderReviewFilter = "all" | "unreplied" | "five_star" | "low_rated";
 
@@ -109,17 +126,46 @@ export class OrderRepository {
         return order ? this.mapToEntity(order) : null;
     }
 
-    async findByCustomerId(customerId: string, page: number = 1, limit: number = 20): Promise<{ data: IOrder[], total: number }> {
+    async findByCustomerId(
+        customerId: string,
+        page: number = 1,
+        limit: number = 20,
+        options: CustomerOrdersFilterOptions = {}
+    ): Promise<{ data: IOrder[], total: number }> {
         const skip = (page - 1) * limit;
+        const query: any = { customerId };
+
+        const normalizedStatus = options.status?.trim().toUpperCase();
+        if (normalizedStatus) {
+            if (normalizedStatus === "CANCELLED") {
+                query.status = {
+                    $in: [
+                        OrderStatus.CANCELLED,
+                        OrderStatus.CLOSED_WITHOUT_REPAIR,
+                        "cancelled",
+                        "closed_without_repair",
+                    ],
+                };
+            } else {
+                query.status = {
+                    $in: [normalizedStatus, normalizedStatus.toLowerCase()],
+                };
+            }
+        } else if (options.scope === "history") {
+            query.status = { $in: TERMINAL_ORDER_STATUSES };
+        } else if (options.scope === "active") {
+            query.status = { $nin: TERMINAL_ORDER_STATUSES };
+        }
+
         const [orders, total] = await Promise.all([
-            OrderModel.find({ customerId })
+            OrderModel.find(query)
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit)
-                .populate('requestId')
-                .populate('providerId')
+                .populate({ path: 'requestId', populate: { path: 'categoryId', select: 'name' } })
+                .populate('providerId', 'businessName location averageRating totalReviews')
                 .exec(),
-            OrderModel.countDocuments({ customerId })
+            OrderModel.countDocuments(query)
         ]);
 
         return {

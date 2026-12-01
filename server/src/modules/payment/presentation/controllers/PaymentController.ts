@@ -9,10 +9,20 @@ import { ReportPaymentFailureUseCase } from "../../application/usecases/ReportPa
 import { PayOrderWithWalletUseCase } from "../../application/usecases/PayOrderWithWalletUseCase";
 import { GetFinancialSummaryUseCase } from "../../application/usecases/GetFinancialSummaryUseCase";
 import { GetCommissionLedgerUseCase } from "../../application/usecases/GetCommissionLedgerUseCase";
+import { GetTopProvidersUseCase } from "../../application/usecases/GetTopProvidersUseCase";
+import { resolveFinanceDateRange } from "../../application/utils/FinanceDateRange";
+import { TopProvidersSortBy } from "../../domain/interfaces/ICommissionLedgerRepository";
 import { ResponseHandler } from "../../../../shared/presentation/ResponseHandler";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
 import { AppError } from "../../../../shared/errors/AppError";
 import { UserRole } from "../../../auth/domain/enum/UserRole";
+
+const VALID_TOP_PROVIDER_SORTS = new Set<TopProvidersSortBy>([
+    "providerEarnings",
+    "commissionAmount",
+    "grossAmount",
+    "totalOrders",
+]);
 
 export class PaymentController {
     constructor(
@@ -25,7 +35,8 @@ export class PaymentController {
         private readonly reportPaymentFailureUseCase: ReportPaymentFailureUseCase,
         private readonly payOrderWithWalletUseCase: PayOrderWithWalletUseCase,
         private readonly getFinancialSummaryUseCase: GetFinancialSummaryUseCase,
-        private readonly getCommissionLedgerUseCase: GetCommissionLedgerUseCase
+        private readonly getCommissionLedgerUseCase: GetCommissionLedgerUseCase,
+        private readonly getTopProvidersUseCase: GetTopProvidersUseCase
     ) { }
 
     initiatePayment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -153,19 +164,25 @@ export class PaymentController {
         }
     };
 
+    private assertAdminAccess(req: Request): void {
+        const userRole = req.user?.role as any;
+        const isAdmin = Array.isArray(userRole) ? userRole.includes(UserRole.ADMIN) : userRole === UserRole.ADMIN;
+        if (!isAdmin) {
+            throw new AppError("Forbidden: Admin access required", HttpStatus.FORBIDDEN);
+        }
+    }
+
     getFinancialSummary = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const userRole = req.user?.role as any;
-            const isAdmin = Array.isArray(userRole) ? userRole.includes(UserRole.ADMIN) : userRole === UserRole.ADMIN;
-            if (!isAdmin) {
-                throw new AppError("Forbidden: Admin access required", HttpStatus.FORBIDDEN);
-            }
+            this.assertAdminAccess(req);
 
-            const { startDate, endDate } = req.query;
-            const sDate = startDate ? new Date(startDate as string) : undefined;
-            const eDate = endDate ? new Date(endDate as string) : undefined;
+            const { startDate, endDate } = resolveFinanceDateRange(
+                req.query.startDate,
+                req.query.endDate,
+                req.query.period
+            );
 
-            const summary = await this.getFinancialSummaryUseCase.execute(sDate, eDate);
+            const summary = await this.getFinancialSummaryUseCase.execute(startDate, endDate);
             ResponseHandler.success(res, HttpStatus.OK, "Platform financial summary retrieved", summary);
         } catch (error) {
             next(error);
@@ -174,11 +191,7 @@ export class PaymentController {
 
     getCommissionLedger = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const userRole = req.user?.role as any;
-            const isAdmin = Array.isArray(userRole) ? userRole.includes(UserRole.ADMIN) : userRole === UserRole.ADMIN;
-            if (!isAdmin) {
-                throw new AppError("Forbidden: Admin access required", HttpStatus.FORBIDDEN);
-            }
+            this.assertAdminAccess(req);
 
             const page = parseInt(req.query.page as string) || 1;
             const limit = parseInt(req.query.limit as string) || 10;
@@ -186,8 +199,11 @@ export class PaymentController {
             const providerId = req.query.providerId as string | undefined;
             const status = req.query.status as string | undefined;
             const search = req.query.search as string | undefined;
-            const startDate = req.query.startDate ? new Date(req.query.startDate as string) : undefined;
-            const endDate = req.query.endDate ? new Date(req.query.endDate as string) : undefined;
+            const { startDate, endDate } = resolveFinanceDateRange(
+                req.query.startDate,
+                req.query.endDate,
+                req.query.period
+            );
 
             const result = await this.getCommissionLedgerUseCase.execute({
                 page,
@@ -201,6 +217,40 @@ export class PaymentController {
             });
 
             ResponseHandler.success(res, HttpStatus.OK, "Commission ledger retrieved", result);
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getTopProviders = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            this.assertAdminAccess(req);
+
+            const page = parseInt(req.query.page as string) || 1;
+            const limit = parseInt(req.query.limit as string) || 10;
+            const search = req.query.search as string | undefined;
+            const rawSortBy = req.query.sortBy as string | undefined;
+            const sortBy: TopProvidersSortBy =
+                rawSortBy && VALID_TOP_PROVIDER_SORTS.has(rawSortBy as TopProvidersSortBy)
+                    ? (rawSortBy as TopProvidersSortBy)
+                    : "providerEarnings";
+
+            const { startDate, endDate } = resolveFinanceDateRange(
+                req.query.startDate,
+                req.query.endDate,
+                req.query.period
+            );
+
+            const result = await this.getTopProvidersUseCase.execute({
+                page,
+                limit,
+                search,
+                sortBy,
+                startDate,
+                endDate,
+            });
+
+            ResponseHandler.success(res, HttpStatus.OK, "Top providers retrieved", result);
         } catch (error) {
             next(error);
         }

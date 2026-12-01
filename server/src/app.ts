@@ -20,6 +20,8 @@ import logger from "./shared/middleware/RequestLogger"
 import { walletRoutes } from "./modules/wallet/container"
 import { paymentRoutes } from "./modules/payment/container"
 import { notificationRoutes } from "./modules/notification/container"
+import { favoriteRoutes } from "./modules/favorite/container"
+import { adminDashboardRoutes } from "./modules/admin-dashboard/container"
 
 const app = express()
 
@@ -47,6 +49,7 @@ app.use('/api/provider-application', provAppRoutes)
 app.use('/api/admin', adminProvManageRoutes)
 app.use('/api/admin', categoryAdminRoutes)
 app.use('/api/admin', adminUserMangRoutes)
+app.use('/api/admin', adminDashboardRoutes)
 app.use('/api/address', addressRoutes)
 app.use('/api/image', imageRoutes)
 app.use('/api/provider', providerRoutes)
@@ -58,6 +61,7 @@ app.use('/api/order', orderRoutes)
 app.use('/api/wallet', walletRoutes)
 app.use('/api/payment', paymentRoutes)
 app.use('/api/notifications', notificationRoutes)
+app.use('/api/favorites', favoriteRoutes)
 
 app.use(errorHandler)
 

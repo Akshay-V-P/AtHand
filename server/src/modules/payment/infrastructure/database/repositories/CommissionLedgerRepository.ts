@@ -2,10 +2,23 @@ import {
     CommissionLedgerFilter,
     ICommissionLedgerRepository,
     PaginatedCommissionLedgerResult,
+    PaginatedTopProvidersResult,
     PlatformFinancialSummary,
+    TopProvidersFilter,
+    TopProvidersSortBy,
 } from "../../../domain/interfaces/ICommissionLedgerRepository";
 import { PlatformCommissionLedger } from "../../../domain/entities/PlatformCommissionLedger";
 import { PlatformCommissionLedgerModel } from "../models/PlatformCommissionLedgerModel";
+
+const SORT_FIELD_MAP: Record<TopProvidersSortBy, Record<string, 1 | -1>> = {
+    providerEarnings: { totalProviderEarnings: -1, totalCommissionAmount: -1, _id: 1 },
+    commissionAmount: { totalCommissionAmount: -1, totalProviderEarnings: -1, _id: 1 },
+    grossAmount: { totalGrossAmount: -1, totalProviderEarnings: -1, _id: 1 },
+    totalOrders: { totalOrders: -1, totalProviderEarnings: -1, _id: 1 },
+};
+
+const roundCurrency = (value: number | undefined): number =>
+    Math.round((value || 0) * 100) / 100;
 
 export class CommissionLedgerRepository implements ICommissionLedgerRepository {
     private mapToEntity(doc: any): PlatformCommissionLedger {
@@ -162,15 +175,177 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
 
         const r = result[0];
         return {
-            totalGrossAmount: Math.round(r.totalGrossAmount * 100) / 100,
-            totalCommissionAmount: Math.round(r.totalCommissionAmount * 100) / 100,
-            totalProviderEarnings: Math.round(r.totalProviderEarnings * 100) / 100,
-            totalRefundedAmount: Math.round((r.totalRefundedAmount || 0) * 100) / 100,
-            totalPartsAmount: Math.round((r.totalPartsAmount || 0) * 100) / 100,
-            totalLabourAmount: Math.round((r.totalLabourAmount || 0) * 100) / 100,
-            totalPartsCommissionAmount: Math.round((r.totalPartsCommissionAmount || 0) * 100) / 100,
-            totalLabourCommissionAmount: Math.round((r.totalLabourCommissionAmount || 0) * 100) / 100,
+            totalGrossAmount: roundCurrency(r.totalGrossAmount),
+            totalCommissionAmount: roundCurrency(r.totalCommissionAmount),
+            totalProviderEarnings: roundCurrency(r.totalProviderEarnings),
+            totalRefundedAmount: roundCurrency(r.totalRefundedAmount),
+            totalPartsAmount: roundCurrency(r.totalPartsAmount),
+            totalLabourAmount: roundCurrency(r.totalLabourAmount),
+            totalPartsCommissionAmount: roundCurrency(r.totalPartsCommissionAmount),
+            totalLabourCommissionAmount: roundCurrency(r.totalLabourCommissionAmount),
             totalAllocations: r.totalAllocations || 0,
+        };
+    }
+
+    async getTopProviders(filter: TopProvidersFilter): Promise<PaginatedTopProvidersResult> {
+        const match: Record<string, any> = {};
+        if (filter.startDate || filter.endDate) {
+            match.createdAt = {};
+            if (filter.startDate) match.createdAt.$gte = filter.startDate;
+            if (filter.endDate) match.createdAt.$lte = filter.endDate;
+        }
+
+        const page = Math.max(1, filter.page || 1);
+        const limit = Math.max(1, Math.min(50, filter.limit || 10));
+        const skip = (page - 1) * limit;
+
+        const pipeline: any[] = [];
+        if (Object.keys(match).length > 0) {
+            pipeline.push({ $match: match });
+        }
+
+        pipeline.push(
+            {
+                $group: {
+                    _id: "$providerId",
+                    providerUserId: { $first: "$providerUserId" },
+                    totalOrders: { $sum: 1 },
+                    totalGrossAmount: { $sum: "$grossAmount" },
+                    totalProviderEarnings: { $sum: "$providerEarnings" },
+                    totalCommissionAmount: { $sum: "$commissionAmount" },
+                    totalRefundedAmount: { $sum: { $ifNull: ["$refundedAmount", 0] } },
+                },
+            },
+            {
+                $lookup: {
+                    from: "providers",
+                    localField: "_id",
+                    foreignField: "_id",
+                    as: "providerDoc",
+                },
+            },
+            {
+                $unwind: {
+                    path: "$providerDoc",
+                    preserveNullAndEmptyArrays: true,
+                },
+            },
+            {
+                $lookup: {
+                    from: "users",
+                    localField: "providerUserId",
+                    foreignField: "_id",
+                    as: "userDoc",
+                },
+            },
+            {
+                $unwind: {
+                    path: "$userDoc",
+                    preserveNullAndEmptyArrays: true,
+                },
+            },
+            {
+                $addFields: {
+                    businessName: {
+                        $ifNull: [
+                            "$providerDoc.businessName",
+                            { $ifNull: ["$userDoc.name", "Unknown Provider"] },
+                        ],
+                    },
+                    contactPerson: { $ifNull: ["$providerDoc.contactPerson", "$userDoc.name"] },
+                    email: { $ifNull: ["$providerDoc.email", "$userDoc.email"] },
+                    profilePhotoUrl: "$userDoc.profilePhotoUrl",
+                    city: "$providerDoc.location.address.city",
+                    status: "$providerDoc.status",
+                },
+            }
+        );
+
+        if (filter.search && filter.search.trim()) {
+            const escaped = filter.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const regex = { $regex: escaped, $options: "i" };
+            pipeline.push({
+                $match: {
+                    $or: [
+                        { businessName: regex },
+                        { contactPerson: regex },
+                        { email: regex },
+                        { city: regex },
+                    ],
+                },
+            });
+        }
+
+        const sortStage =
+            SORT_FIELD_MAP[filter.sortBy || "providerEarnings"] ||
+            SORT_FIELD_MAP.providerEarnings;
+        pipeline.push({ $sort: sortStage });
+
+        pipeline.push({
+            $facet: {
+                metadata: [{ $count: "total" }],
+                items: [
+                    { $skip: skip },
+                    { $limit: limit },
+                    {
+                        $project: {
+                            _id: 0,
+                            providerId: { $toString: "$_id" },
+                            providerUserId: { $toString: "$providerUserId" },
+                            businessName: 1,
+                            contactPerson: 1,
+                            email: 1,
+                            profilePhotoUrl: 1,
+                            city: 1,
+                            status: 1,
+                            totalOrders: 1,
+                            totalGrossAmount: 1,
+                            totalProviderEarnings: 1,
+                            totalCommissionAmount: 1,
+                            totalRefundedAmount: 1,
+                        },
+                    },
+                ],
+            },
+        });
+
+        const [aggregated] = await PlatformCommissionLedgerModel.aggregate(pipeline).exec();
+        const total = aggregated?.metadata?.[0]?.total || 0;
+        const rawItems = aggregated?.items || [];
+
+        const items = rawItems.map((item: any) => {
+            const totalGrossAmount = roundCurrency(item.totalGrossAmount);
+            const totalCommissionAmount = roundCurrency(item.totalCommissionAmount);
+            const totalProviderEarnings = roundCurrency(item.totalProviderEarnings);
+            const totalRefundedAmount = roundCurrency(item.totalRefundedAmount);
+            const effectiveCommissionRate =
+                totalGrossAmount > 0
+                    ? Math.round((totalCommissionAmount / totalGrossAmount) * 1000) / 10
+                    : 0;
+
+            return {
+                providerId: item.providerId,
+                providerUserId: item.providerUserId,
+                businessName: item.businessName || "Unknown Provider",
+                contactPerson: item.contactPerson,
+                email: item.email,
+                profilePhotoUrl: item.profilePhotoUrl,
+                city: item.city,
+                status: item.status,
+                totalOrders: item.totalOrders || 0,
+                totalGrossAmount,
+                totalProviderEarnings,
+                totalCommissionAmount,
+                totalRefundedAmount,
+                effectiveCommissionRate,
+            };
+        });
+
+        return {
+            items,
+            total,
+            page,
+            totalPages: Math.ceil(total / limit) || 1,
         };
     }
 }

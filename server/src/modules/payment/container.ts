@@ -14,11 +14,12 @@ import { DistributeOrderPaymentUseCase } from "./application/usecases/Distribute
 import { PayOrderWithWalletUseCase } from "./application/usecases/PayOrderWithWalletUseCase";
 import { GetFinancialSummaryUseCase } from "./application/usecases/GetFinancialSummaryUseCase";
 import { GetCommissionLedgerUseCase } from "./application/usecases/GetCommissionLedgerUseCase";
+import { GetTopProvidersUseCase } from "./application/usecases/GetTopProvidersUseCase";
 
 import { PaymentController } from "./presentation/controllers/PaymentController";
 import { createPaymentRoutes } from "./presentation/payment.routes";
 
-import { authMiddleware } from "../auth/container";
+import { authMiddleware, adminAuthMiddleware } from "../auth/container";
 import { orderRepository, processOrderPaymentUseCase } from "../order/container";
 import {
     walletRepository,
@@ -103,6 +104,7 @@ const payOrderWithWalletUseCase = new PayOrderWithWalletUseCase(
 
 const getFinancialSummaryUseCase = new GetFinancialSummaryUseCase(commissionLedgerRepository);
 const getCommissionLedgerUseCase = new GetCommissionLedgerUseCase(commissionLedgerRepository);
+const getTopProvidersUseCase = new GetTopProvidersUseCase(commissionLedgerRepository);
 
 const getPaymentByIdUseCase = new GetPaymentByIdUseCase(paymentRepository);
 const getPaymentsByOrderUseCase = new GetPaymentsByOrderUseCase(paymentRepository, orderRepository);
@@ -119,11 +121,12 @@ const paymentController = new PaymentController(
     reportPaymentFailureUseCase,
     payOrderWithWalletUseCase,
     getFinancialSummaryUseCase,
-    getCommissionLedgerUseCase
+    getCommissionLedgerUseCase,
+    getTopProvidersUseCase
 );
 
 // Routes
-export const paymentRoutes = createPaymentRoutes(paymentController, authMiddleware);
+export const paymentRoutes = createPaymentRoutes(paymentController, authMiddleware, adminAuthMiddleware);
 export {
     paymentRepository,
     commissionLedgerRepository,
@@ -136,4 +139,5 @@ export {
     payOrderWithWalletUseCase,
     getFinancialSummaryUseCase,
     getCommissionLedgerUseCase,
+    getTopProvidersUseCase,
 };

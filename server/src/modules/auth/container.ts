@@ -35,6 +35,7 @@ import { AdminRefreshController } from "./presentation/controllers/tokenControll
 import { RefreshController } from "./presentation/controllers/tokenControllers/RefreshController";
 import { ResetTokenController } from "./presentation/controllers/tokenControllers/ResetTokenController";
 import { AuthMiddleware } from "./presentation/middlewares/AuthMiddleware";
+import { AdminAuthMiddleware } from "./presentation/middlewares/AdminAuthMiddleware";
 import { RegistrationMiddleware } from "./presentation/middlewares/RegistrationMiddleware";
 import { createAuthRoutes } from "./presentation/routes/auth.routes";
 import { CreateProfileUploadUrlUsecase } from "./application/usecases/CreateProfileUploadUrlUsecase";
@@ -116,6 +117,7 @@ const authController = {
 
 export type AuthController = typeof authController
 export const authMiddleware = new AuthMiddleware(jwtService)
+export const adminAuthMiddleware = new AdminAuthMiddleware(jwtService)
 export const registrationMiddleware = new RegistrationMiddleware(jwtService)
 
 export const authRoute = createAuthRoutes(authController, authMiddleware, registrationMiddleware)

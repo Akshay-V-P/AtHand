@@ -1,9 +1,15 @@
 import { Router } from "express"
 import { CategoryControllerType } from "../../container"
+import { AdminAuthMiddleware } from "../../../auth/presentation/middlewares/AdminAuthMiddleware"
 import { CATEGORY_ROUTS } from "../constants/CATEGORY_ROUTES"
 
-export const createAdminCategoryRoutes = (controllers:CategoryControllerType):Router => {
+export const createAdminCategoryRoutes = (
+    controllers: CategoryControllerType,
+    adminAuthMiddleware: AdminAuthMiddleware
+): Router => {
     const router = Router()
+
+    router.use(adminAuthMiddleware.execute)
 
     router.route(CATEGORY_ROUTS.CATEGORY)
         .put(controllers.createCategoryController.handle)

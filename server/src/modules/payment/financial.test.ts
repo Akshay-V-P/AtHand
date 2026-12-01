@@ -7,7 +7,10 @@ import {
     CommissionLedgerFilter,
     ICommissionLedgerRepository,
     PaginatedCommissionLedgerResult,
+    PaginatedTopProvidersResult,
     PlatformFinancialSummary,
+    TopProvidersFilter,
+    TopProviderSummary,
 } from "./domain/interfaces/ICommissionLedgerRepository";
 import { IPaymentRepository } from "./domain/interfaces/IPaymentRepository";
 import { Payment } from "./domain/entities/Payment";
@@ -115,6 +118,44 @@ class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository 
             totalPartsCommissionAmount: Math.round(partsComm * 100) / 100,
             totalLabourCommissionAmount: Math.round(labourComm * 100) / 100,
             totalAllocations: this.ledgers.size,
+        };
+    }
+
+    async getTopProviders(filter: TopProvidersFilter): Promise<PaginatedTopProvidersResult> {
+        const grouped = new Map<string, TopProviderSummary>();
+        for (const l of this.ledgers.values()) {
+            const existing = grouped.get(l.providerId) || {
+                providerId: l.providerId,
+                providerUserId: l.providerUserId,
+                businessName: `Provider ${l.providerId}`,
+                totalOrders: 0,
+                totalGrossAmount: 0,
+                totalProviderEarnings: 0,
+                totalCommissionAmount: 0,
+                totalRefundedAmount: 0,
+                effectiveCommissionRate: 0,
+            };
+            existing.totalOrders += 1;
+            existing.totalGrossAmount += l.grossAmount;
+            existing.totalProviderEarnings += l.providerEarnings;
+            existing.totalCommissionAmount += l.commissionAmount;
+            existing.totalRefundedAmount += l.refundedAmount || 0;
+            grouped.set(l.providerId, existing);
+        }
+
+        const items = Array.from(grouped.values()).map((item) => ({
+            ...item,
+            effectiveCommissionRate:
+                item.totalGrossAmount > 0
+                    ? Math.round((item.totalCommissionAmount / item.totalGrossAmount) * 1000) / 10
+                    : 0,
+        }));
+
+        return {
+            items,
+            total: items.length,
+            page: filter.page || 1,
+            totalPages: Math.ceil(items.length / (filter.limit || 10)) || 1,
         };
     }
 }

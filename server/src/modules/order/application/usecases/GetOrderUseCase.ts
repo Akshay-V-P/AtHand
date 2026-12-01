@@ -1,4 +1,4 @@
-import { OrderRepository } from "../../infrastructure/database/repositories/OrderRepository";
+import { CustomerOrdersFilterOptions, OrderRepository } from "../../infrastructure/database/repositories/OrderRepository";
 import { IOrder } from "../../domain/entities/OrderEntity";
 import { AppError } from "../../../../shared/errors/AppError";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
@@ -51,8 +51,13 @@ export class GetOrderUseCase {
         return order;
     }
 
-    async getCustomerOrders(customerId: string, page: number = 1, limit: number = 20): Promise<{ data: IOrder[], total: number }> {
-        return await this.orderRepository.findByCustomerId(customerId, page, limit);
+    async getCustomerOrders(
+        customerId: string,
+        page: number = 1,
+        limit: number = 20,
+        options: CustomerOrdersFilterOptions = {}
+    ): Promise<{ data: IOrder[], total: number }> {
+        return await this.orderRepository.findByCustomerId(customerId, page, limit, options);
     }
 
     async getProviderOrders(providerId: string, page: number = 1, limit: number = 20, status?: string): Promise<PaginatedResult<IOrder>> {
