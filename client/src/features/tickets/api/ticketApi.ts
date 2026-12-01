@@ -24,6 +24,7 @@ export const ticketApi = {
         ),
 
     getMyTickets: (params?: {
+        portalRole?: TicketReporterRole;
         status?: TicketStatus;
         category?: TicketCategory;
         search?: string;
@@ -31,6 +32,7 @@ export const ticketApi = {
         limit?: number;
     }) => {
         const query = new URLSearchParams();
+        if (params?.portalRole) query.set("portalRole", params.portalRole);
         if (params?.status) query.set("status", params.status);
         if (params?.category) query.set("category", params.category);
         if (params?.search) query.set("search", params.search);

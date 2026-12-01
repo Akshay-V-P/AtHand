@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
 import type { UserRole } from "@/features/auth/enums/UserRole";
 import { useNotifications } from "../hooks/useNotification";
 import {
     getNotificationId,
     type NotificationListItem,
+    type NotificationPayload,
 } from "../types/notification.types";
 import { NotificationModal } from "./NotificationModal";
 
@@ -19,6 +21,7 @@ export const NotificationBell = ({
     buttonClassName = "relative p-1.5 rounded-full text-gray-700 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-300",
     autoMarkAllOnOpen = true,
 }: NotificationBellProps) => {
+    const navigate = useNavigate();
     const [openNotification, setOpenNotification] = useState(false);
     const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -52,6 +55,26 @@ export const NotificationBell = ({
     const handleClose = useCallback(() => {
         setOpenNotification(false);
     }, []);
+
+    const handleNotificationClick = useCallback(
+        (notification: NotificationPayload) => {
+            const ticketId =
+                typeof notification.data?.ticketId === "string"
+                    ? notification.data.ticketId
+                    : undefined;
+            if (!ticketId) return;
+
+            setOpenNotification(false);
+            if (role === "PROVIDER") {
+                navigate(`/provider/dashboard/tickets/${ticketId}`);
+            } else if (role === "ADMIN") {
+                navigate(`/admin/resolution-center/${ticketId}`);
+            } else {
+                navigate(`/account/tickets/${ticketId}`);
+            }
+        },
+        [navigate, role]
+    );
 
     useEffect(() => {
         if (!openNotification) return;
@@ -109,6 +132,7 @@ export const NotificationBell = ({
                 onClose={handleClose}
                 onMarkAsRead={markAsRead}
                 onMarkAllAsRead={markAllAsRead}
+                onNotificationClick={handleNotificationClick}
             />
         </div>
     );

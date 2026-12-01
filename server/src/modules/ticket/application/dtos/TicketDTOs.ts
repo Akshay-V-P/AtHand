@@ -88,6 +88,7 @@ export interface CreateTicketDTO {
 
 export interface GetMyTicketsDTO {
     reporterId: string;
+    portalRole?: TicketReporterRole;
     status?: TicketStatus;
     category?: TicketCategory;
     search?: string;

@@ -18,10 +18,12 @@ import { ITicketNotifier } from "./application/ports/ITicketNotifier";
 import { ITicketUserDirectory } from "./application/ports/ITicketUserDirectory";
 import { AssignTicketUseCase } from "./application/usecases/AssignTicketUseCase";
 import { CreateTicketUseCase } from "./application/usecases/CreateTicketUseCase";
+import { GetMyTicketsUseCase } from "./application/usecases/GetMyTicketsUseCase";
 import { GetTicketByIdUseCase } from "./application/usecases/GetTicketByIdUseCase";
 import { GetTicketCallLogsUseCase } from "./application/usecases/GetTicketCallLogsUseCase";
 import { LogPhoneCallUseCase } from "./application/usecases/LogPhoneCallUseCase";
 import { RequestCallbackUseCase } from "./application/usecases/RequestCallbackUseCase";
+import { ToggleCounterpartyMediationUseCase } from "./application/usecases/ToggleCounterpartyMediationUseCase";
 import { UpdateTicketStatusUseCase } from "./application/usecases/UpdateTicketStatusUseCase";
 import { Ticket } from "./domain/entities/Ticket";
 import { TicketCallLog } from "./domain/entities/TicketCallLog";
@@ -656,5 +658,117 @@ describe("Ticket & Dispute Resolution Test Suite", () => {
         });
         assert.strictEqual(adminCallLogs.length, 2);
         assert.strictEqual(adminCallLogs[0].actorName, "Akshay Mukundan");
+    });
+
+    test("7. ToggleCounterpartyMediationUseCase surfaces invited tickets in GetMyTicketsUseCase for provider portal", async () => {
+        const customerOrderTicket: Ticket = {
+            id: TICKET_ID,
+            ticketNumber: "TKT-77777",
+            reporterId: CUSTOMER_ID,
+            reporterRole: TicketReporterRole.CUSTOMER,
+            category: TicketCategory.ORDER,
+            counterpartyUserId: PROVIDER_USER_ID,
+            includeCounterpartyInChat: false,
+            assignedAdminId: ADMIN_1_ID,
+            subject: "Damaged part after repair",
+            description: "Need mediation",
+            attachments: [],
+            priority: TicketPriority.HIGH,
+            status: TicketStatus.WORKING,
+            activities: [],
+            internalNotes: [],
+        };
+
+        let storedTicket: Ticket = { ...customerOrderTicket };
+        let capturedPortalRole: TicketReporterRole | undefined;
+        let sentNotification: any = null;
+
+        const repo = {
+            findById: async () => storedTicket,
+            updateById: async (_id: string, updates: Partial<Ticket>, activity: any) => {
+                storedTicket = {
+                    ...storedTicket,
+                    ...updates,
+                    activities: activity
+                        ? [...storedTicket.activities, activity]
+                        : storedTicket.activities,
+                };
+                return storedTicket;
+            },
+            findAccessibleForUser: async (userId: string, options: any = {}) => {
+                capturedPortalRole = options.portalRole;
+                const matched = [storedTicket].filter((t) => {
+                    if (options.portalRole === TicketReporterRole.PROVIDER) {
+                        return (
+                            (t.reporterId === userId &&
+                                t.reporterRole === TicketReporterRole.PROVIDER) ||
+                            (t.counterpartyUserId === userId &&
+                                t.includeCounterpartyInChat &&
+                                t.reporterRole === TicketReporterRole.CUSTOMER)
+                        );
+                    }
+                    return (
+                        t.reporterId === userId ||
+                        (t.counterpartyUserId === userId &&
+                            t.includeCounterpartyInChat)
+                    );
+                });
+                return {
+                    items: matched,
+                    totalItems: matched.length,
+                    page: 1,
+                    limit: 12,
+                    totalPages: 1,
+                };
+            },
+        } as unknown as ITicketRepository;
+
+        const chatSync: ITicketChatSyncService = {
+            syncTicketConversation: async () => {},
+            appendSystemMessage: async () => {},
+        };
+
+        const notifier: ITicketNotifier = {
+            notifyUser: async (params) => {
+                sentNotification = params;
+            },
+            notifyAllAdmins: () => {},
+        };
+
+        const getMyTickets = new GetMyTicketsUseCase(repo, createMockUserDirectory());
+        const toggleMediation = new ToggleCounterpartyMediationUseCase(
+            repo,
+            createMockUserDirectory(),
+            chatSync,
+            notifier
+        );
+
+        // Before admin invites provider: not visible in provider portal
+        const beforeList = await getMyTickets.execute({
+            reporterId: PROVIDER_USER_ID,
+            portalRole: TicketReporterRole.PROVIDER,
+        });
+        assert.strictEqual(beforeList.items.length, 0);
+        assert.strictEqual(capturedPortalRole, TicketReporterRole.PROVIDER);
+
+        // Admin enables 3-way mediation chat
+        await toggleMediation.execute({
+            ticketId: TICKET_ID,
+            adminId: ADMIN_1_ID,
+            includeCounterpartyInChat: true,
+        });
+
+        assert.strictEqual(sentNotification?.type, "TICKET_MEDIATION");
+        assert.strictEqual(sentNotification?.data?.ticketId, TICKET_ID);
+
+        // After admin invites provider: visible in provider portal with contact details hidden
+        const afterList = await getMyTickets.execute({
+            reporterId: PROVIDER_USER_ID,
+            portalRole: TicketReporterRole.PROVIDER,
+        });
+        assert.strictEqual(afterList.items.length, 1);
+        assert.strictEqual(afterList.items[0].id, TICKET_ID);
+        assert.strictEqual(afterList.items[0].includeCounterpartyInChat, true);
+        assert.strictEqual(afterList.items[0].reporter?.phone, undefined);
     });
 });

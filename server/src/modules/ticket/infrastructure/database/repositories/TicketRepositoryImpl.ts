@@ -6,6 +6,7 @@ import {
     Ticket,
 } from "../../../domain/entities/Ticket";
 import { TicketPriority } from "../../../domain/enums/TicketPriority";
+import { TicketReporterRole } from "../../../domain/enums/TicketReporterRole";
 import { TicketStatus } from "../../../domain/enums/TicketStatus";
 import {
     CreateTicketInput,
@@ -120,6 +121,72 @@ export class TicketRepositoryImpl implements ITicketRepository {
             { reporterId: new Types.ObjectId(reporterId) },
             options
         );
+
+        const [docs, totalItems] = await Promise.all([
+            TicketModel.find(filter)
+                .sort({ updatedAt: -1, createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            TicketModel.countDocuments(filter),
+        ]);
+
+        return {
+            items: docs.map((doc) => TicketDbMapper.toDomain(doc)),
+            totalItems,
+            page,
+            limit,
+            totalPages: Math.ceil(totalItems / limit) || 1,
+        };
+    }
+
+    async findAccessibleForUser(
+        userId: string,
+        options: TicketFilterOptions = {}
+    ): Promise<PaginatedResult<Ticket>> {
+        const page = Math.max(1, Number(options.page) || 1);
+        const limit = Math.max(1, Math.min(50, Number(options.limit) || 15));
+        const skip = (page - 1) * limit;
+
+        if (!isValidObjectId(userId)) {
+            return { items: [], totalItems: 0, page, limit, totalPages: 1 };
+        }
+
+        const userObjectId = new Types.ObjectId(userId);
+        let accessOr: Record<string, unknown>[];
+
+        if (options.portalRole === TicketReporterRole.PROVIDER) {
+            accessOr = [
+                {
+                    reporterId: userObjectId,
+                    reporterRole: TicketReporterRole.PROVIDER,
+                },
+                {
+                    counterpartyUserId: userObjectId,
+                    includeCounterpartyInChat: true,
+                    reporterRole: TicketReporterRole.CUSTOMER,
+                },
+            ];
+        } else if (options.portalRole === TicketReporterRole.CUSTOMER) {
+            accessOr = [
+                {
+                    reporterId: userObjectId,
+                    reporterRole: TicketReporterRole.CUSTOMER,
+                },
+                {
+                    counterpartyUserId: userObjectId,
+                    includeCounterpartyInChat: true,
+                    reporterRole: TicketReporterRole.PROVIDER,
+                },
+            ];
+        } else {
+            accessOr = [
+                { reporterId: userObjectId },
+                { counterpartyUserId: userObjectId, includeCounterpartyInChat: true },
+            ];
+        }
+
+        const filter = this.buildFilterQuery({ $or: accessOr }, options);
 
         const [docs, totalItems] = await Promise.all([
             TicketModel.find(filter)

@@ -92,6 +92,10 @@ export class TicketController {
             const reporterId = req.user?.id;
             if (!reporterId) throw new AppError("Unauthorized", HttpStatus.UNAUTHORIZED);
 
+            const portalRole = this.parseEnum(
+                req.query.portalRole,
+                TicketReporterRole
+            );
             const status = this.parseEnum(req.query.status, TicketStatus);
             const category = this.parseEnum(req.query.category, TicketCategory);
             const search =
@@ -103,6 +107,7 @@ export class TicketController {
 
             const result = await this.getMyTicketsUseCase.execute({
                 reporterId,
+                portalRole,
                 status,
                 category,
                 search,

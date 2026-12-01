@@ -28,6 +28,7 @@ export interface TicketFilterOptions {
     category?: TicketCategory;
     priority?: TicketPriority;
     reporterRole?: TicketReporterRole;
+    portalRole?: TicketReporterRole;
     assignedAdminId?: string;
     unassignedOnly?: boolean;
     search?: string;
@@ -52,6 +53,10 @@ export interface ITicketRepository {
     findByTicketNumber(ticketNumber: string): Promise<Ticket | null>;
     findByReporterId(
         reporterId: string,
+        options?: TicketFilterOptions
+    ): Promise<PaginatedResult<Ticket>>;
+    findAccessibleForUser(
+        userId: string,
         options?: TicketFilterOptions
     ): Promise<PaginatedResult<Ticket>>;
     findAllForAdmin(

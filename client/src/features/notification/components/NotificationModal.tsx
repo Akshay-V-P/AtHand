@@ -2,6 +2,7 @@ import { Bell, BellOff, ClipboardCheck, Wallet, X } from "lucide-react";
 import {
     formatNotificationTimestamp,
     type NotificationListItem,
+    type NotificationPayload,
 } from "../types/notification.types";
 
 interface NotificationModalProps {
@@ -12,6 +13,7 @@ interface NotificationModalProps {
     onClose: () => void;
     onMarkAsRead?: (id: string) => void;
     onMarkAllAsRead?: () => void;
+    onNotificationClick?: (notification: NotificationPayload) => void;
 }
 
 export const NotificationModal = ({
@@ -22,6 +24,7 @@ export const NotificationModal = ({
     onClose,
     onMarkAsRead,
     onMarkAllAsRead,
+    onNotificationClick,
 }: NotificationModalProps) => {
     if (!isOpen) return null;
 
@@ -124,20 +127,29 @@ export const NotificationModal = ({
                                 notification.type === "PROVIDER_APPLICATION";
                             const canMarkSingleRead =
                                 !isRead && Boolean(notification.id) && Boolean(onMarkAsRead);
+                            const isTicketNotification =
+                                Boolean(notification.data?.ticketId) &&
+                                Boolean(onNotificationClick);
+                            const isClickable = canMarkSingleRead || isTicketNotification;
+
+                            const handleItemClick = () => {
+                                if (canMarkSingleRead && notification.id && onMarkAsRead) {
+                                    onMarkAsRead(notification.id);
+                                }
+                                if (isTicketNotification && onNotificationClick) {
+                                    onNotificationClick(notification);
+                                }
+                            };
 
                             return (
                                 <div
                                     key={id}
-                                    onClick={
-                                        canMarkSingleRead && notification.id && onMarkAsRead
-                                            ? () => onMarkAsRead(notification.id!)
-                                            : undefined
-                                    }
+                                    onClick={isClickable ? handleItemClick : undefined}
                                     className={`px-5 py-3.5 flex items-start gap-3.5 transition-colors ${
                                         isRead
                                             ? "bg-white hover:bg-gray-50"
                                             : "bg-red-50/40 hover:bg-red-50/70"
-                                    } ${canMarkSingleRead ? "cursor-pointer" : ""}`}
+                                    } ${isClickable ? "cursor-pointer" : ""}`}
                                 >
                                     <div
                                         className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${

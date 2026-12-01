@@ -8,7 +8,9 @@ import {
     Plus,
     RefreshCw,
     Search,
+    Users,
 } from "lucide-react";
+import { useAppSelector } from "@/hooks/storeHook";
 import { useRealtimeEvents } from "@/shared/hooks/useRealtimeEvents";
 import { ticketApi } from "../api/ticketApi";
 import type {
@@ -59,6 +61,7 @@ export function TicketListView({
     subtitle = "Track order disputes, payment/wallet queries, and general support requests.",
 }: TicketListViewProps) {
     const navigate = useNavigate();
+    const currentUserId = useAppSelector((state) => state.auth.user?.id);
     const [statusFilter, setStatusFilter] = useState<TicketStatus | "ALL">("ALL");
     const [categoryFilter, setCategoryFilter] = useState<TicketCategory | "ALL">(
         "ALL"
@@ -79,6 +82,7 @@ export function TicketListView({
         ],
         queryFn: async () => {
             const res = await ticketApi.getMyTickets({
+                portalRole: reporterRole,
                 status: statusFilter === "ALL" ? undefined : statusFilter,
                 category: categoryFilter === "ALL" ? undefined : categoryFilter,
                 search: search.trim() || undefined,
@@ -249,6 +253,14 @@ export function TicketListView({
                                     <TicketPriorityBadge
                                         priority={ticket.priority}
                                     />
+                                    {currentUserId &&
+                                        ticket.reporterId !== currentUserId &&
+                                        ticket.includeCounterpartyInChat && (
+                                            <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-bold inline-flex items-center gap-1">
+                                                <Users size={11} />
+                                                Mediation Invite
+                                            </span>
+                                        )}
                                 </div>
 
                                 <h3 className="text-base font-bold text-gray-900 line-clamp-1">

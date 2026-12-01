@@ -16,9 +16,10 @@ export class GetMyTicketsUseCase
     async execute(
         data: GetMyTicketsDTO
     ): Promise<PaginatedResult<TicketResponseDTO>> {
-        const result = await this.ticketRepository.findByReporterId(
+        const result = await this.ticketRepository.findAccessibleForUser(
             data.reporterId,
             {
+                portalRole: data.portalRole,
                 status: data.status,
                 category: data.category,
                 search: data.search,
