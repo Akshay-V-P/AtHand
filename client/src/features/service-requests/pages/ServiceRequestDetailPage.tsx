@@ -44,6 +44,8 @@ import { useRealtimeEvents } from '@/shared/hooks/useRealtimeEvents';
 import { paymentApi } from '@/features/payment/api/paymentApi';
 import { loadRazorpayScript } from '@/features/payment/utils/loadRazorpay';
 import type { RazorpayCheckoutOptions } from '@/features/payment/dtos/PaymentDTOs';
+import { ChatDrawer, useChatSummary } from '@/features/chat';
+import { CreateTicketModal } from '@/features/tickets';
 
 // Format relative time (e.g. "2h ago", "1d ago")
 const formatTimeAgo = (dateString: string | Date | undefined): string => {
@@ -160,6 +162,15 @@ const ServiceRequestDetailPage = () => {
     const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
     const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+    const [isChatOpen, setIsChatOpen] = useState(false);
+    const [isRaiseTicketOpen, setIsRaiseTicketOpen] = useState(false);
+
+    const orderDbId = order?.id || order?._id;
+    const { unreadCount: orderChatUnreadCount } = useChatSummary(
+        'ORDER',
+        orderDbId,
+        Boolean(orderDbId)
+    );
 
     // Quote Acceptance States
     const [isAcceptModalOpen, setIsAcceptModalOpen] = useState(false);
@@ -1071,11 +1082,18 @@ const ServiceRequestDetailPage = () => {
                                                     </a>
                                                 )}
                                                 <button
-                                                    onClick={() => toast.success(`Chatting with ${providerName}`)}
-                                                    className="p-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl transition-colors cursor-pointer"
+                                                    type="button"
+                                                    onClick={() => setIsChatOpen(true)}
+                                                    className="relative px-3 py-2 bg-gray-900 hover:bg-black text-white rounded-xl transition-colors cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold shadow-2xs"
                                                     title="Chat with Technician"
                                                 >
                                                     <MessageSquare size={15} />
+                                                    <span>Chat</span>
+                                                    {orderChatUnreadCount > 0 && (
+                                                        <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold inline-flex items-center justify-center leading-none">
+                                                            {orderChatUnreadCount > 99 ? '99+' : orderChatUnreadCount}
+                                                        </span>
+                                                    )}
                                                 </button>
                                             </div>
                                         </div>
@@ -1474,7 +1492,8 @@ const ServiceRequestDetailPage = () => {
                                             {/* Raise a ticket button */}
                                             <div className="shrink-0">
                                                 <button
-                                                    onClick={() => toast.success("Support ticket opened! Our team will contact you shortly.")}
+                                                    type="button"
+                                                    onClick={() => setIsRaiseTicketOpen(true)}
                                                     className="px-4 py-2.5 rounded-xl border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-bold transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
                                                 >
                                                     <AlertTriangle size={15} className="text-amber-500" />
@@ -2019,6 +2038,28 @@ const ServiceRequestDetailPage = () => {
                     )}
                 </div>
             </Modal>
+
+            {orderDbId && order && (
+                <>
+                    <ChatDrawer
+                        isOpen={isChatOpen}
+                        onClose={() => setIsChatOpen(false)}
+                        contextType="ORDER"
+                        contextId={orderDbId}
+                        title={providerName}
+                        subtitle={`Order #${order.orderNumber}`}
+                    />
+                    <CreateTicketModal
+                        isOpen={isRaiseTicketOpen}
+                        onClose={() => setIsRaiseTicketOpen(false)}
+                        reporterRole="CUSTOMER"
+                        defaultCategory="ORDER"
+                        defaultReferenceId={orderDbId}
+                        defaultSubject={`Issue with Order #${order.orderNumber}`}
+                        onCreated={(ticket) => navigate(`/account/tickets/${ticket.id}`)}
+                    />
+                </>
+            )}
         </div>
     );
 };

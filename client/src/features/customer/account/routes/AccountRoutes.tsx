@@ -7,6 +7,8 @@ import CustomerWalletPage from "../pages/CustomerWalletPage";
 import FavoritesPage from "../pages/FavoritesPage";
 import MyRequestsPage from "../pages/MyRequestsPage";
 import ServiceHistoryPage from "../pages/ServiceHistoryPage";
+import CustomerTicketsPage from "../pages/CustomerTicketsPage";
+import CustomerTicketDetailPage from "../pages/CustomerTicketDetailPage";
 
 const accountRoutes: RouteObject[] = [
     {
@@ -40,6 +42,14 @@ const accountRoutes: RouteObject[] = [
                     {
                         path: '/account/service-history',
                         element: <ServiceHistoryPage />
+                    },
+                    {
+                        path: '/account/tickets',
+                        element: <CustomerTicketsPage />
+                    },
+                    {
+                        path: '/account/tickets/:id',
+                        element: <CustomerTicketDetailPage />
                     }
                 ]
             }

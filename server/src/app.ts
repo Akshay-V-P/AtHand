@@ -22,6 +22,8 @@ import { paymentRoutes } from "./modules/payment/container"
 import { notificationRoutes } from "./modules/notification/container"
 import { favoriteRoutes } from "./modules/favorite/container"
 import { adminDashboardRoutes } from "./modules/admin-dashboard/container"
+import { chatRoutes } from "./modules/chat/container"
+import { ticketRoutes } from "./modules/ticket/container"
 
 const app = express()
 
@@ -62,6 +64,8 @@ app.use('/api/wallet', walletRoutes)
 app.use('/api/payment', paymentRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/favorites', favoriteRoutes)
+app.use('/api/chat', chatRoutes)
+app.use('/api/tickets', ticketRoutes)
 
 app.use(errorHandler)
 

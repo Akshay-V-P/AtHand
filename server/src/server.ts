@@ -7,6 +7,8 @@ import { createRealtimeInfrastructure } from './shared/infrastructure/services/r
 import { RealtimeSyncListener } from './shared/infrastructure/services/realtime/RealtimeSyncListener'
 import { eventBus } from './shared/events'
 import { initalizeNotificationModule } from './modules/notification/container'
+import { initializeChatModule } from './modules/chat/container'
+import { initializeTicketModule } from './modules/ticket/container'
 
 const PORT = process.env.PORT || 5000
 
@@ -21,6 +23,8 @@ async function startServer() {
         const realtime = createRealtimeInfrastructure(httpServer)
 
         initalizeNotificationModule(realtime.gateway)
+        initializeChatModule(realtime.gateway, realtime.roomManager, realtime.socketServer)
+        initializeTicketModule(realtime.gateway)
         new RealtimeSyncListener(eventBus, realtime.gateway).register()
 
         httpServer.listen(PORT, ()=> console.log("Server listening to port: ", PORT))

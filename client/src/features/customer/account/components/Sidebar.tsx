@@ -7,7 +7,7 @@ import { accountServices } from '../services/accountServices';
 import { Modal } from '@/shared/components/Modal';
 import { clearProvider } from "@/features/provider/store/providerSlice";
 import { clearProviderApplication } from "@/features/provider/applyAsProvider/store/providerApplicationSlice";
-import { ClipboardList, Heart, History, LogOut, MapPin, User, Wallet } from 'lucide-react';
+import { ClipboardList, Heart, History, LifeBuoy, LogOut, MapPin, User, Wallet } from 'lucide-react';
 
 const Sidebar = () => {
   const dispatch = useAppDispatch();
@@ -37,6 +37,7 @@ const Sidebar = () => {
           <SidebarItem label="Address" navPath='/account/address' icon={<MapPin className="w-4 h-4 shrink-0" />} />
           <SidebarItem label="Favorites" navPath='/account/favorites' icon={<Heart className="w-4 h-4 shrink-0" />} />
           <SidebarItem label="Wallet" navPath='/account/wallet' icon={<Wallet className="w-4 h-4 shrink-0" />} />
+          <SidebarItem label="Support & Tickets" navPath='/account/tickets' icon={<LifeBuoy className="w-4 h-4 shrink-0" />} />
 
           {/* Mobile inline logout pill */}
           <div className="md:hidden shrink-0">

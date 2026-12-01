@@ -23,9 +23,13 @@ import {
     FileText,
     AlertCircle,
     ZoomIn,
-    Image as ImageIcon
+    Image as ImageIcon,
+    MessageSquare,
+    LifeBuoy
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { ChatDrawer, useChatSummary } from '@/features/chat';
+import { CreateTicketModal } from '@/features/tickets';
 
 export default function ManageRepairOrder() {
     const { id } = useParams<{ id: string }>();
@@ -35,6 +39,15 @@ export default function ManageRepairOrder() {
     const [loading, setLoading] = useState(true);
     const [requestMediaUrls, setRequestMediaUrls] = useState<string[]>([]);
     const [activeImagePreview, setActiveImagePreview] = useState<string | null>(null);
+    const [isChatOpen, setIsChatOpen] = useState(false);
+    const [isRaiseTicketOpen, setIsRaiseTicketOpen] = useState(false);
+
+    const orderDbId = order?.id || order?._id;
+    const { unreadCount: orderChatUnreadCount } = useChatSummary(
+        'ORDER',
+        orderDbId,
+        Boolean(orderDbId)
+    );
 
     // Diagnosis Form State
     const [diagnosisSummary, setDiagnosisSummary] = useState('');
@@ -384,27 +397,53 @@ export default function ManageRepairOrder() {
     return (
         <div className="p-6 max-w-5xl mx-auto space-y-6">
             {/* Top Navigation */}
-            <div className="flex items-center gap-3">
-                <button
-                    onClick={() => navigate('/provider/dashboard/repairs')}
-                    className="p-2.5 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 text-gray-700 cursor-pointer transition-all"
-                >
-                    <ArrowLeft size={18} />
-                </button>
-                <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xl font-extrabold text-gray-900 tracking-tight">
-                            Repair Order #{order.orderNumber}
-                        </span>
-                        {getStatusBadge(order.status)}
-                        {order.workStage && getWorkStageBadge(order.workStage)}
-                        {isOrderPaid && (
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
-                                <CheckCircle2 size={12} /> Payment Received
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={() => navigate('/provider/dashboard/repairs')}
+                        className="p-2.5 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 text-gray-700 cursor-pointer transition-all"
+                    >
+                        <ArrowLeft size={18} />
+                    </button>
+                    <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xl font-extrabold text-gray-900 tracking-tight">
+                                Repair Order #{order.orderNumber}
+                            </span>
+                            {getStatusBadge(order.status)}
+                            {order.workStage && getWorkStageBadge(order.workStage)}
+                            {isOrderPaid && (
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                                    <CheckCircle2 size={12} /> Payment Received
+                                </span>
+                            )}
+                        </div>
+                        <p className="text-xs text-gray-500">Service Mode: {order.serviceMode || 'ONSITE'}</p>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-2.5 flex-wrap">
+                    <button
+                        type="button"
+                        onClick={() => setIsRaiseTicketOpen(true)}
+                        className="px-3.5 py-2.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 rounded-xl text-xs font-bold transition-all shadow-2xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <LifeBuoy size={15} className="text-amber-600" />
+                        <span>Raise Ticket</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setIsChatOpen(true)}
+                        className="relative px-4 py-2.5 bg-gray-900 hover:bg-black text-white rounded-xl text-xs font-bold transition-all shadow-2xs inline-flex items-center gap-2 cursor-pointer"
+                    >
+                        <MessageSquare size={15} />
+                        <span>Chat with Customer</span>
+                        {orderChatUnreadCount > 0 && (
+                            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold inline-flex items-center justify-center leading-none">
+                                {orderChatUnreadCount > 99 ? '99+' : orderChatUnreadCount}
                             </span>
                         )}
-                    </div>
-                    <p className="text-xs text-gray-500">Service Mode: {order.serviceMode || 'ONSITE'}</p>
+                    </button>
                 </div>
             </div>
 
@@ -1074,6 +1113,28 @@ export default function ManageRepairOrder() {
                         <p className="text-center text-white/80 text-xs mt-2 cursor-pointer" onClick={() => setActiveImagePreview(null)}>Click anywhere to close</p>
                     </div>
                 </div>
+            )}
+
+            {orderDbId && (
+                <>
+                    <ChatDrawer
+                        isOpen={isChatOpen}
+                        onClose={() => setIsChatOpen(false)}
+                        contextType="ORDER"
+                        contextId={orderDbId}
+                        title={order.customerId?.name || 'Customer'}
+                        subtitle={`Order #${order.orderNumber}`}
+                    />
+                    <CreateTicketModal
+                        isOpen={isRaiseTicketOpen}
+                        onClose={() => setIsRaiseTicketOpen(false)}
+                        reporterRole="PROVIDER"
+                        defaultCategory="ORDER"
+                        defaultReferenceId={orderDbId}
+                        defaultSubject={`Dispute / Support for Order #${order.orderNumber}`}
+                        onCreated={(ticket) => navigate(`/provider/dashboard/tickets/${ticket.id}`)}
+                    />
+                </>
             )}
         </div>
     );

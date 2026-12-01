@@ -2,6 +2,7 @@ import {
   OrderSyncEvent,
   QuoteSyncEvent,
   ServiceRequestSyncEvent,
+  TicketSyncEvent,
 } from "../../../events/EventPayloads";
 import { EVENT_TYPES } from "../../../events/EventTypes";
 import { IEventBus } from "../../../events/IEventBus";
@@ -27,6 +28,11 @@ export class RealtimeSyncListener {
     this.eventBus.subscribe<OrderSyncEvent>(
       EVENT_TYPES.ORDER_SYNC,
       (event) => this.emitToUsers(event.userIds, EVENT_TYPES.ORDER_SYNC, event)
+    );
+
+    this.eventBus.subscribe<TicketSyncEvent>(
+      EVENT_TYPES.TICKET_SYNC,
+      (event) => this.emitToUsers(event.userIds, EVENT_TYPES.TICKET_SYNC, event)
     );
   }
 

@@ -4,6 +4,8 @@ export interface NotificationPayloadData {
     transactionId?: string;
     orderId?: string;
     orderNumber?: string;
+    ticketId?: string;
+    ticketNumber?: string;
     rating?: number;
     amount?: string | number;
     balanceAfter?: string | number;

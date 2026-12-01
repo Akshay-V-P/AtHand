@@ -3,8 +3,12 @@ import { SocketRoomManager } from "./SocketRoomManager";
 import { Server, Socket } from "socket.io";
 import http from "http"
 
+export type SocketConnectionHook = (socket: Socket) => void;
+
 export class SocketServer{
     private io:Server
+    private readonly connectionHooks: SocketConnectionHook[] = [];
+
     constructor(
         httpServer: http.Server,
         authMiddleware: SocketAuthMiddleware,
@@ -24,12 +28,20 @@ export class SocketServer{
 
             roomManager.joinUserRoom(socket, user.id)
 
+            for (const hook of this.connectionHooks) {
+                hook(socket)
+            }
+
             console.log(`Socket connected: ${user.id}`)
 
             socket.on("disconnect", (reason) => {
                 console.log(`Socket disconnected: ${user.id}`, reason)
             })
         })
+    }
+
+    onConnection(hook: SocketConnectionHook): void {
+        this.connectionHooks.push(hook)
     }
 
     getIO(): Server{
