@@ -83,6 +83,54 @@ export interface ProviderDashboardResponse {
     recentFeedback: DashboardRecentFeedbackItem[];
 }
 
+export type ServicePerformanceTag = 'TOP PERFORMER' | 'ACTIVE' | 'DRAFT' | 'BLOCKED';
+
+export interface ProviderServiceAnalyticsItem {
+    serviceId: string;
+    name: string;
+    categoryName: string;
+    status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+    isAvailable: boolean;
+    views: number;
+    directRequestsCount: number;
+    conversionRate: number;
+    mtdNetEarnings: number;
+    performanceTag: ServicePerformanceTag;
+}
+
+export interface ProviderCatalogAnalyticsResponse {
+    totalServices: number;
+    activeServices: number;
+    inactiveServices: number;
+    blockedServices: number;
+    profileViews: number;
+    totalServiceViews: number;
+    totalDirectRequests: number;
+    overallConversionRate: number;
+    services: ProviderServiceAnalyticsItem[];
+}
+
+export interface ProviderServiceItem {
+    id?: string;
+    _id?: string;
+    name: string;
+    description?: string;
+    media?: string[];
+    startingPrice: number;
+    pricingType?: string;
+    status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+    blockReason?: string | null;
+    categoryName?: string;
+    views?: number;
+}
+
+export interface ProviderServicesListResponse {
+    items: ProviderServiceItem[];
+    totalPages: number;
+    totalCount?: number;
+    currentPage?: number;
+}
+
 export const providerServiceApi = {
     getDashboard: async (range: DashboardRange = 'week') => {
         const response = await api.get<{
@@ -92,7 +140,7 @@ export const providerServiceApi = {
         }>('/provider/dashboard', { params: { range } });
         return response.data;
     },
-    createService: async (data: any) => {
+    createService: async (data: Record<string, unknown>) => {
         const response = await api.post('/provider-service', data);
         return response.data;
     },
@@ -100,15 +148,35 @@ export const providerServiceApi = {
         const response = await api.get('/category/active/dropdown');
         return response.data;
     },
-    getProviderServices: async (params: { page: number; limit: number; providerId: string }) => {
-        const response = await api.get('/provider-service', { params });
+    getProviderServices: async (params: {
+        page: number;
+        limit: number;
+        providerId: string;
+        status?: string;
+        search?: string;
+    }) => {
+        const response = await api.get<{
+            success: boolean;
+            message: string;
+            data: ProviderServicesListResponse;
+        }>('/provider-service', { params });
+        return response.data;
+    },
+    getCatalogAnalytics: async (providerId?: string) => {
+        const response = await api.get<{
+            success: boolean;
+            message: string;
+            data: ProviderCatalogAnalyticsResponse;
+        }>('/provider-service/analytics', {
+            params: providerId ? { providerId } : undefined,
+        });
         return response.data;
     },
     getProviderServiceById: async (id: string) => {
         const response = await api.get(`/provider-service/${id}`);
         return response.data;
     },
-    updateProviderService: async (id: string, data: any) => {
+    updateProviderService: async (id: string, data: Record<string, unknown>) => {
         const response = await api.put(`/provider-service/${id}`, data);
         return response.data;
     },

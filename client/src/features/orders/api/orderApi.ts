@@ -23,8 +23,22 @@ export const orderApi = {
     getOrderByRequestId: (requestId: string) =>
         api.get<{ success: boolean; message: string; data: Order }>(`/order/by-request/${requestId}`),
 
-    getCustomerOrders: (page = 1, limit = 20) =>
-        api.get<{ success: boolean; message: string; data: { data: Order[]; total: number } }>(`/order/customer/orders?page=${page}&limit=${limit}`),
+    getCustomerOrders: (
+        page = 1,
+        limit = 20,
+        scope?: 'active' | 'history',
+        status?: string
+    ) => {
+        const params = new URLSearchParams({
+            page: String(page),
+            limit: String(limit),
+        });
+        if (scope) params.append('scope', scope);
+        if (status) params.append('status', status);
+        return api.get<{ success: boolean; message: string; data: { data: Order[]; total: number } }>(
+            `/order/customer/orders?${params.toString()}`
+        );
+    },
 
     getProviderOrders: (providerId?: string, status?: string, page = 1, limit = 10) => {
         const params = new URLSearchParams({ page: String(page), limit: String(limit) });

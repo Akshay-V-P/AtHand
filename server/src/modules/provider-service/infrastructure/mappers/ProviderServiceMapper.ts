@@ -36,7 +36,8 @@ export class ProviderServiceMapper {
             raw.blockReason ?? null,
             categoryName,
             raw.createdAt,
-            raw.updatedAt
+            raw.updatedAt,
+            Number((raw as { views?: number }).views ?? 0)
         );
     }
 }

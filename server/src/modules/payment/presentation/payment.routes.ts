@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { PaymentController } from "./controllers/PaymentController";
 import { AuthMiddleware } from "../../auth/presentation/middlewares/AuthMiddleware";
+import { AdminAuthMiddleware } from "../../auth/presentation/middlewares/AdminAuthMiddleware";
 
 export const createPaymentRoutes = (
     controller: PaymentController,
-    authMiddleware: AuthMiddleware
+    authMiddleware: AuthMiddleware,
+    adminAuthMiddleware: AdminAuthMiddleware
 ): Router => {
     const router = Router();
 
@@ -18,8 +20,9 @@ export const createPaymentRoutes = (
     router.post("/failure", authMiddleware.execute, controller.reportFailure);
 
     // Admin financial visibility routes
-    router.get("/admin/finances/summary", authMiddleware.execute, controller.getFinancialSummary);
-    router.get("/admin/finances/ledger", authMiddleware.execute, controller.getCommissionLedger);
+    router.get("/admin/finances/summary", adminAuthMiddleware.execute, controller.getFinancialSummary);
+    router.get("/admin/finances/ledger", adminAuthMiddleware.execute, controller.getCommissionLedger);
+    router.get("/admin/finances/top-providers", adminAuthMiddleware.execute, controller.getTopProviders);
 
     // Order and payment query routes
     router.get("/order/:orderId", authMiddleware.execute, controller.getPaymentsByOrder);

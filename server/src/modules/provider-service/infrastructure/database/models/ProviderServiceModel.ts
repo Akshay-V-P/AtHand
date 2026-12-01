@@ -61,6 +61,11 @@ const ProviderServiceSchema = new mongoose.Schema({
         type: String,
         trim: true,
         default: null
+    },
+    views: {
+        type: Number,
+        default: 0,
+        min: 0
     }
 }, {
     timestamps: true,

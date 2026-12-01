@@ -10,5 +10,10 @@ export const createCategoryRoutes = (controllers: CategoryControllerType): Route
         controllers.getAllCategoryController.handle
     );
 
+    router.get(
+        CATEGORY_ROUTES.PUBLIC,
+        controllers.getPublicCategoriesController.handle
+    );
+
     return router;
 }

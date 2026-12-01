@@ -21,5 +21,6 @@ export class ProviderService {
         public readonly categoryName?: string,
         public readonly createdAt?: Date,
         public readonly updatedAt?: Date,
+        public readonly views: number = 0,
     ) { }
 }

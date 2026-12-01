@@ -1,71 +1,91 @@
-import { useState, useEffect } from 'react';
-import { Plus, TrendingUp, Calendar, Filter, ChevronDown, Star, ChevronLeft, ChevronRight, Edit, Wrench } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Plus, TrendingUp, Calendar, Filter, ChevronDown, Eye, ChevronLeft, ChevronRight, Edit, Wrench } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAppSelector } from '../../../../hooks/storeHook';
-import { providerServiceApi } from '../api/providerServiceApi';
-import toast from 'react-hot-toast';
+import {
+    providerServiceApi,
+    type ServicePerformanceTag,
+} from '../api/providerServiceApi';
 import PresignedImage from '../../../../shared/components/PresignedImage';
 
+const formatCurrency = (amount: number): string =>
+    `₹${Number(amount || 0).toLocaleString('en-IN', {
+        minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+        maximumFractionDigits: 2,
+    })}`;
+
+const statusBadgeStyles = (tag: ServicePerformanceTag): { badge: string; bar: string } => {
+    switch (tag) {
+        case 'TOP PERFORMER':
+            return { badge: 'bg-emerald-100 text-emerald-700', bar: 'bg-emerald-500' };
+        case 'BLOCKED':
+            return { badge: 'bg-rose-100 text-rose-700', bar: 'bg-rose-500' };
+        case 'DRAFT':
+            return { badge: 'bg-gray-100 text-gray-600', bar: 'bg-gray-400' };
+        case 'ACTIVE':
+        default:
+            return { badge: 'bg-indigo-100 text-indigo-700', bar: 'bg-indigo-500' };
+    }
+};
+
 export default function MyServices() {
-    const [activeTab, setActiveTab] = useState('All Services');
-    const tabs = ['All Services', 'Active', 'Drafts'];
+    const navigate = useNavigate();
+    const [activeTab, setActiveTab] = useState<'All Services' | 'Active' | 'Drafts'>('All Services');
+    const tabs: Array<'All Services' | 'Active' | 'Drafts'> = ['All Services', 'Active', 'Drafts'];
 
     const providerId = useAppSelector((state) => state.provider.id);
-    const [services, setServices] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
-
     const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
     const limit = 10;
 
-    useEffect(() => {
-        const fetchServices = async () => {
-            if (!providerId) return;
-            setIsLoading(true);
-            try {
-                const response = await providerServiceApi.getProviderServices({
-                    page,
-                    limit,
-                    providerId,
-                });
-                console.log(providerId)
-                if (response.success && response.data) {
-                    setServices(response.data.items || []);
-                    setTotalPages(response.data.totalPages || 1);
-                }
-            } catch (error) {
-                toast.error("Failed to fetch services");
-                console.error(error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
+    const statusFilter =
+        activeTab === 'Active' ? 'ACTIVE' : activeTab === 'Drafts' ? 'INACTIVE' : undefined;
 
-        fetchServices();
-    }, [providerId, page, activeTab]); // Re-fetch on page change or tab change (if implemented)
+    const servicesQuery = useQuery({
+        queryKey: ['provider-services', providerId, page, statusFilter],
+        queryFn: () =>
+            providerServiceApi.getProviderServices({
+                page,
+                limit,
+                providerId: providerId!,
+                ...(statusFilter ? { status: statusFilter } : {}),
+            }),
+        enabled: Boolean(providerId),
+        placeholderData: keepPreviousData,
+    });
 
-    const analytics = [
-        {
-            name: 'Precision iPhone Screen Repair',
-            category: 'Pet Care',
-            conversion: 72,
-            views: '1,240',
-            earnings: '₹12,450.00',
-            status: 'TOP PERFORMER',
-            statusColor: 'bg-emerald-100 text-emerald-700',
-            barColor: 'bg-emerald-500',
-        },
-        {
-            name: 'Desktop PC Deep Cleaning & Thermal Service',
-            category: 'Home Care',
-            conversion: 45,
-            views: '890',
-            earnings: '₹1,120.00',
-            status: 'STABLE',
-            statusColor: 'bg-indigo-100 text-indigo-700',
-            barColor: 'bg-indigo-500',
-        }
-    ];
+    const analyticsQuery = useQuery({
+        queryKey: ['provider-catalog-analytics', providerId],
+        queryFn: () => providerServiceApi.getCatalogAnalytics(providerId ?? undefined),
+        enabled: Boolean(providerId),
+    });
+
+    const dashboardQuery = useQuery({
+        queryKey: ['provider-dashboard-monthly-metrics', providerId],
+        queryFn: () => providerServiceApi.getDashboard('month'),
+        enabled: Boolean(providerId),
+    });
+
+    const services = servicesQuery.data?.data?.items || [];
+    const totalPages = servicesQuery.data?.data?.totalPages || 1;
+    const isLoading = servicesQuery.isLoading;
+
+    const catalogAnalytics = analyticsQuery.data?.data;
+    const analyticsRows = catalogAnalytics?.services || [];
+    const dashboardData = dashboardQuery.data?.data;
+
+    const activeServicesCount =
+        catalogAnalytics?.activeServices ??
+        services.filter((s) => s.status === 'ACTIVE').length;
+    const totalServicesCount = catalogAnalytics?.totalServices ?? services.length;
+    const totalBookingsCount = dashboardData?.kpis?.totalOrdersCount ?? 0;
+    const completedBookingsCount = dashboardData?.kpis?.completedOrdersCount ?? 0;
+    const activeBookingsCount = dashboardData?.kpis?.activeOrdersCount ?? 0;
+
+    const latestMonthlyEarnings =
+        dashboardData?.earningsSeries && dashboardData.earningsSeries.length > 0
+            ? dashboardData.earningsSeries[dashboardData.earningsSeries.length - 1].earnings
+            : dashboardData?.kpis?.periodEarnings ?? 0;
 
     return (
         <div className="max-w-7xl mx-auto p-8 bg-gray-50/30 min-h-screen">
@@ -85,42 +105,58 @@ export default function MyServices() {
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                {/* Active Services */}
+                {/* Service Catalog */}
                 <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
                     <div>
-                        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Active Services</h3>
-                        <div className="text-4xl font-bold text-indigo-600">{services.filter(s => s.status === 'ACTIVE').length || 0}</div>
+                        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Service Catalog</h3>
+                        <div className="text-4xl font-bold text-indigo-600">
+                            {analyticsQuery.isLoading ? '--' : activeServicesCount}
+                        </div>
                     </div>
                     <div className="flex items-center text-xs font-medium text-emerald-600 mt-4">
                         <TrendingUp className="w-3 h-3 mr-1" />
-                        Growing
+                        {analyticsQuery.isLoading
+                            ? 'Loading catalog summary...'
+                            : `${activeServicesCount} active of ${totalServicesCount} total`}
                     </div>
                 </div>
 
-                {/* Total Bookings */}
+                {/* Bookings */}
                 <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm flex flex-col justify-between">
                     <div>
                         <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Total Bookings</h3>
-                        <div className="text-4xl font-bold text-gray-900">--</div>
+                        <div className="text-4xl font-bold text-gray-900">
+                            {dashboardQuery.isLoading ? '--' : totalBookingsCount}
+                        </div>
                     </div>
                     <div className="flex items-center text-xs font-medium text-emerald-600 mt-4">
                         <Calendar className="w-3 h-3 mr-1" />
-                        Awaiting Analytics
+                        {dashboardQuery.isLoading
+                            ? 'Loading bookings...'
+                            : `${completedBookingsCount} completed · ${activeBookingsCount} active`}
                     </div>
                 </div>
 
-                {/* Monthly Revenue (Blue Box) */}
-                <div className="bg-indigo-600 rounded-xl p-6 shadow-sm flex flex-col justify-between relative overflow-hidden text-white relative">
+                {/* Monthly Revenue (Net Provider Earnings after Commission) */}
+                <div className="bg-indigo-600 rounded-xl p-6 shadow-sm flex flex-col justify-between relative overflow-hidden text-white">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full -mr-10 -mt-10 pointer-events-none"></div>
                     <div className="absolute bottom-0 right-10 w-24 h-24 bg-white opacity-5 rounded-lg rotate-12 pointer-events-none"></div>
 
                     <div className="relative z-10">
-                        <h3 className="text-xs font-semibold text-indigo-100 uppercase tracking-wider mb-2">Monthly Revenue</h3>
-                        <div className="text-4xl font-bold mb-4">₹--</div>
-                        <p className="text-xs text-indigo-100 w-3/4">Keep updating your services to increase reach.</p>
+                        <h3 className="text-xs font-semibold text-indigo-100 uppercase tracking-wider mb-2">Monthly Net Revenue</h3>
+                        <div className="text-4xl font-bold mb-2">
+                            {dashboardQuery.isLoading ? '₹--' : formatCurrency(latestMonthlyEarnings)}
+                        </div>
+                        <p className="text-xs text-indigo-100 w-4/5">
+                            Net provider earnings this month after platform commission.
+                        </p>
                     </div>
                     <div className="mt-4 relative z-10 flex justify-end">
-                        <button className="px-4 py-1.5 text-sm font-medium text-indigo-600 bg-white rounded-md shadow-sm hover:bg-gray-50 transition-colors">
+                        <button
+                            type="button"
+                            onClick={() => navigate('/provider/dashboard/wallet')}
+                            className="px-4 py-1.5 text-sm font-medium text-indigo-600 bg-white rounded-md shadow-sm hover:bg-gray-50 transition-colors cursor-pointer"
+                        >
                             View Payouts
                         </button>
                     </div>
@@ -134,7 +170,11 @@ export default function MyServices() {
                     {tabs.map(tab => (
                         <button
                             key={tab}
-                            onClick={() => setActiveTab(tab)}
+                            type="button"
+                            onClick={() => {
+                                setActiveTab(tab);
+                                setPage(1);
+                            }}
                             className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === tab
                                 ? 'bg-white text-indigo-600 shadow-sm border border-gray-200'
                                 : 'text-gray-500 hover:text-gray-900'
@@ -216,17 +256,14 @@ export default function MyServices() {
                                     <span className="text-indigo-600 font-bold text-lg">₹{service.startingPrice || 0}</span>
                                 </div>
 
-                                <div className="flex flex-col items-center">
-                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Rating</span>
-                                    <div className="flex items-center font-bold text-sm text-gray-900">
-                                        <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500 mr-1" />
-                                        N/A
-                                    </div>
-                                </div>
-
                                 <div className="flex flex-col items-end">
-                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Bookings</span>
-                                    <span className="font-bold text-lg text-gray-900">0</span>
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                                        Views
+                                    </span>
+                                    <div className="flex items-center font-bold text-sm text-gray-800">
+                                        <Eye className="w-3.5 h-3.5 text-indigo-500 mr-1" />
+                                        {(service.views ?? 0).toLocaleString('en-IN')}
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -268,8 +305,33 @@ export default function MyServices() {
 
             {/* Service Analytics section */}
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-8">
-                <div className="p-6 border-b border-gray-100">
-                    <h2 className="text-xl font-bold text-gray-900">Service Analytics (Mock Data)</h2>
+                <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <h2 className="text-xl font-bold text-gray-900">Service Analytics</h2>
+                        <p className="text-xs text-gray-500 mt-1">
+                            Tracks profile visits, catalog visibility, direct service requests, and net earnings after commission.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4 text-xs">
+                        <div className="px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200">
+                            <span className="text-gray-500">Profile Visits:</span>{' '}
+                            <span className="font-bold text-gray-900">
+                                {(catalogAnalytics?.profileViews ?? 0).toLocaleString('en-IN')}
+                            </span>
+                        </div>
+                        <div className="px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200">
+                            <span className="text-gray-500">Direct Requests:</span>{' '}
+                            <span className="font-bold text-gray-900">
+                                {(catalogAnalytics?.totalDirectRequests ?? 0).toLocaleString('en-IN')}
+                            </span>
+                        </div>
+                        <div className="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-100">
+                            <span className="text-indigo-600">Profile Conversion:</span>{' '}
+                            <span className="font-bold text-indigo-700">
+                                {catalogAnalytics?.overallConversionRate ?? 0}%
+                            </span>
+                        </div>
+                    </div>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -284,29 +346,53 @@ export default function MyServices() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                            {analytics.map((item, idx) => (
-                                <tr key={idx} className="hover:bg-gray-50/50 transition-colors">
-                                    <td className="py-4 px-6">
-                                        <div className="font-medium text-gray-900 text-sm mb-0.5">{item.name}</div>
-                                        <div className="text-xs text-gray-500">{item.category}</div>
-                                    </td>
-                                    <td className="py-4 px-6">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-24 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                                                <div className={`h-full ${item.barColor}`} style={{ width: `${item.conversion}%` }}></div>
-                                            </div>
-                                            <span className="text-xs text-gray-600 font-medium">{item.conversion}%</span>
-                                        </div>
-                                    </td>
-                                    <td className="py-4 px-6 text-sm text-gray-700 font-medium">{item.views}</td>
-                                    <td className="py-4 px-6 text-sm text-gray-900 font-medium">{item.earnings}</td>
-                                    <td className="py-4 px-6">
-                                        <span className={`inline-flex px-2 py-1 text-[10px] font-bold rounded uppercase tracking-wider ${item.statusColor}`}>
-                                            {item.status}
-                                        </span>
+                            {analyticsQuery.isLoading ? (
+                                <tr>
+                                    <td colSpan={5} className="py-8 px-6 text-center text-sm text-gray-500">
+                                        Loading catalog analytics...
                                     </td>
                                 </tr>
-                            ))}
+                            ) : analyticsRows.length === 0 ? (
+                                <tr>
+                                    <td colSpan={5} className="py-8 px-6 text-center text-sm text-gray-500">
+                                        No catalog services available yet. Create a service to start tracking visibility and conversion.
+                                    </td>
+                                </tr>
+                            ) : (
+                                analyticsRows.map((item) => {
+                                    const styles = statusBadgeStyles(item.performanceTag);
+                                    const barWidth = Math.min(100, Math.max(0, item.conversionRate));
+                                    return (
+                                        <tr key={item.serviceId} className="hover:bg-gray-50/50 transition-colors">
+                                            <td className="py-4 px-6">
+                                                <div className="font-medium text-gray-900 text-sm mb-0.5">{item.name}</div>
+                                                <div className="text-xs text-gray-500">{item.categoryName}</div>
+                                            </td>
+                                            <td className="py-4 px-6">
+                                                <div className="flex items-center gap-2">
+                                                    <div className="w-24 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                                        <div className={`h-full ${styles.bar}`} style={{ width: `${barWidth}%` }}></div>
+                                                    </div>
+                                                    <span className="text-xs text-gray-600 font-medium">
+                                                        {item.conversionRate}% ({item.directRequestsCount})
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td className="py-4 px-6 text-sm text-gray-700 font-medium">
+                                                {item.views.toLocaleString('en-IN')}
+                                            </td>
+                                            <td className="py-4 px-6 text-sm text-gray-900 font-medium">
+                                                {formatCurrency(item.mtdNetEarnings)}
+                                            </td>
+                                            <td className="py-4 px-6">
+                                                <span className={`inline-flex px-2 py-1 text-[10px] font-bold rounded uppercase tracking-wider ${styles.badge}`}>
+                                                    {item.performanceTag}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    );
+                                })
+                            )}
                         </tbody>
                     </table>
                 </div>

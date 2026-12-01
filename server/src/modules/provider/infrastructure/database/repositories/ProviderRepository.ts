@@ -196,4 +196,12 @@ export class ProviderRepository extends BaseRepository<ProviderSchemaType> imple
         if (!updatedProvider) return null
         return ProviderMapper.toDomain(updatedProvider)
     }
+
+    async incrementProfileViews(providerId: string): Promise<void> {
+        if (!mongoose.Types.ObjectId.isValid(providerId)) return;
+        await ProviderModel.updateOne(
+            { _id: new mongoose.Types.ObjectId(providerId) },
+            { $inc: { profileViews: 1 } }
+        );
+    }
 }

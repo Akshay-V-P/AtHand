@@ -9,6 +9,18 @@ import type {
     IAdminUpdateProviderServicePayload,
     IGetProviderServicesParams,
 } from "../types/providerService";
+import type {
+    AdminDashboardData,
+    GetAdminDashboardParams,
+} from "../types/dashboard";
+import type {
+    FinanceApiResponse,
+    FinancialSummary,
+    GetCommissionLedgerParams,
+    GetTopProvidersParams,
+    PaginatedCommissionLedgerResponse,
+    PaginatedTopProvidersResponse,
+} from "../types/finance";
 
 export const adminApi = {
     getProviders: (query: string) =>
@@ -31,7 +43,7 @@ export const adminApi = {
         api.get(`/admin/document?id=${id}`),
     getDocumentDisplayUrl: (key: string) =>
         api.post("/provider-application/get-display-url", { key }),
-    updateDocument: (id: string, data: any) =>
+    updateDocument: (id: string, data: { documentKey?: string; verificationStatus: string; remarks?: string; documentType?: string }) =>
         api.patch(`/admin/document/${id}`, data),
     updateProviderStatus: (id: string, data: { status: ProviderStatus }) =>
         api.patch(`/admin/provider/${id}/status`, data),
@@ -59,17 +71,14 @@ export const adminApi = {
         api.patch(`/admin/user/${id}/unblock`),
 
     getFinancialSummary: (params?: { startDate?: string; endDate?: string }) =>
-        api.get<{ success: boolean; message: string; data: any }>("/payment/admin/finances/summary", { params }),
+        api.get<FinanceApiResponse<FinancialSummary>>("/payment/admin/finances/summary", { params }),
 
-    getCommissionLedger: (params?: {
-        page?: number;
-        limit?: number;
-        categoryId?: string;
-        providerId?: string;
-        status?: string;
-        search?: string;
-        startDate?: string;
-        endDate?: string;
-    }) =>
-        api.get<{ success: boolean; message: string; data: any }>("/payment/admin/finances/ledger", { params })
+    getCommissionLedger: (params?: GetCommissionLedgerParams) =>
+        api.get<FinanceApiResponse<PaginatedCommissionLedgerResponse>>("/payment/admin/finances/ledger", { params }),
+
+    getTopProviders: (params?: GetTopProvidersParams) =>
+        api.get<FinanceApiResponse<PaginatedTopProvidersResponse>>("/payment/admin/finances/top-providers", { params }),
+
+    getDashboard: (params?: GetAdminDashboardParams) =>
+        api.get<FinanceApiResponse<AdminDashboardData>>("/admin/dashboard", { params }),
 }

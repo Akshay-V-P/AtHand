@@ -135,6 +135,21 @@ export class GetPublicProviderProfileUsecase
             (service) => service.isAvailable !== false
         );
 
+        const displayedServiceIds = availableServices
+            .map((service) => service.id)
+            .filter((serviceId): serviceId is string => Boolean(serviceId));
+
+        try {
+            await Promise.all([
+                this.providerRepository.incrementProfileViews?.(provider.id),
+                displayedServiceIds.length > 0
+                    ? this.providerServiceRepository.incrementServiceViews?.(displayedServiceIds)
+                    : Promise.resolve(),
+            ]);
+        } catch (error) {
+            console.error("[GetPublicProviderProfileUsecase] Failed to increment views:", error);
+        }
+
         const services: PublicProviderServiceItemDTO[] = await Promise.all(
             availableServices.map(async (service) => {
                 const resolvedMedia = await Promise.all(

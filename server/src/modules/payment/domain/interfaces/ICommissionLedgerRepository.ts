@@ -30,6 +30,45 @@ export interface PlatformFinancialSummary {
     totalLabourCommissionAmount?: number;
 }
 
+export type TopProvidersSortBy =
+    | "providerEarnings"
+    | "commissionAmount"
+    | "grossAmount"
+    | "totalOrders";
+
+export interface TopProvidersFilter {
+    page: number;
+    limit: number;
+    startDate?: Date;
+    endDate?: Date;
+    search?: string;
+    sortBy?: TopProvidersSortBy;
+}
+
+export interface TopProviderSummary {
+    providerId: string;
+    providerUserId: string;
+    businessName: string;
+    contactPerson?: string;
+    email?: string;
+    profilePhotoUrl?: string;
+    city?: string;
+    status?: string;
+    totalOrders: number;
+    totalGrossAmount: number;
+    totalProviderEarnings: number;
+    totalCommissionAmount: number;
+    totalRefundedAmount: number;
+    effectiveCommissionRate: number;
+}
+
+export interface PaginatedTopProvidersResult {
+    items: TopProviderSummary[];
+    total: number;
+    page: number;
+    totalPages: number;
+}
+
 export interface ICommissionLedgerRepository {
     create(data: Omit<PlatformCommissionLedger, "id">): Promise<PlatformCommissionLedger>;
     findById(id: string): Promise<PlatformCommissionLedger | null>;
@@ -38,4 +77,5 @@ export interface ICommissionLedgerRepository {
     update(id: string, data: Partial<PlatformCommissionLedger>): Promise<PlatformCommissionLedger | null>;
     findAll(filter: CommissionLedgerFilter): Promise<PaginatedCommissionLedgerResult>;
     getFinancialSummary(startDate?: Date, endDate?: Date): Promise<PlatformFinancialSummary>;
+    getTopProviders(filter: TopProvidersFilter): Promise<PaginatedTopProvidersResult>;
 }

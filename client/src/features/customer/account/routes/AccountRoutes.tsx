@@ -4,6 +4,9 @@ import AccountLayout from "../layouts/AccountLayout";
 import ProtectedRoute from "@/features/auth/components/ProtectedRoute";
 import AddressPage from "../pages/AddressPage";
 import CustomerWalletPage from "../pages/CustomerWalletPage";
+import FavoritesPage from "../pages/FavoritesPage";
+import MyRequestsPage from "../pages/MyRequestsPage";
+import ServiceHistoryPage from "../pages/ServiceHistoryPage";
 
 const accountRoutes: RouteObject[] = [
     {
@@ -25,6 +28,18 @@ const accountRoutes: RouteObject[] = [
                     {
                         path: '/account/wallet',
                         element: <CustomerWalletPage />
+                    },
+                    {
+                        path: '/account/favorites',
+                        element: <FavoritesPage />
+                    },
+                    {
+                        path: '/account/my-requests',
+                        element: <MyRequestsPage />
+                    },
+                    {
+                        path: '/account/service-history',
+                        element: <ServiceHistoryPage />
                     }
                 ]
             }

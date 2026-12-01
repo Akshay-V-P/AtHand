@@ -13,6 +13,7 @@ import { GetCategoryController } from "./presentation/controllers/category-contr
 import { UnblockCategoryController } from "./presentation/controllers/category-controllers/UnblockCategoryController";
 import { UpdateCategoryController } from "./presentation/controllers/category-controllers/UpdateCategoryController";
 import { createAdminCategoryRoutes } from "./presentation/routes/adminCategory.routes";
+import { adminAuthMiddleware } from "../auth/container";
 
 import { ProviderServiceRepository } from "../provider-service/infrastructure/database/repositories/ProviderServiceRepository";
 
@@ -44,4 +45,4 @@ const categoryControllers = {
 }
 
 export type CategoryControllerType = typeof categoryControllers
-export const categoryAdminRoutes = createAdminCategoryRoutes(categoryControllers)
+export const categoryAdminRoutes = createAdminCategoryRoutes(categoryControllers, adminAuthMiddleware)

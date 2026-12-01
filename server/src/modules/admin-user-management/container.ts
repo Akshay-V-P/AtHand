@@ -11,6 +11,7 @@ import { GetUserController } from "./presentation/controllers/user-management-co
 import { UnblockUserController } from "./presentation/controllers/user-management-controllers/UnblockUserController";
 import { UpdateUserController } from "./presentation/controllers/user-management-controllers/UpdateUserController";
 import { createAdminUserManagementRoute } from "./presentation/routes/AdminUserMang.route";
+import { adminAuthMiddleware } from "../auth/container";
 
 const userRepository = new UserRepository()
 
@@ -36,4 +37,4 @@ const controllers = {
 
 export type AdminUserMangControllerType = typeof controllers
 
-export const adminUserMangRoutes = createAdminUserManagementRoute(controllers)
+export const adminUserMangRoutes = createAdminUserManagementRoute(controllers, adminAuthMiddleware)

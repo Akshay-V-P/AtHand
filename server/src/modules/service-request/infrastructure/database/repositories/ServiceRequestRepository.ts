@@ -28,9 +28,19 @@ export class ServiceRequestRepository implements IServiceRequestRepository {
         return ServiceRequestMapper.toDomain(document);
     }
 
-    async findByUserId(userId: string, page: number, limit: number, status?: ServiceRequestStatus): Promise<{ data: ServiceRequest[], total: number }> {
+    async findByUserId(
+        userId: string,
+        page: number,
+        limit: number,
+        status?: ServiceRequestStatus,
+        statuses?: ServiceRequestStatus[]
+    ): Promise<{ data: ServiceRequest[], total: number }> {
         const query: any = { userId };
-        if (status) query.status = status;
+        if (statuses && statuses.length > 0) {
+            query.status = { $in: statuses };
+        } else if (status) {
+            query.status = status;
+        }
 
         const [documents, total] = await Promise.all([
             ServiceRequestModel.find(query)

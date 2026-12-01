@@ -113,6 +113,11 @@ const ProviderSchema = new mongoose.Schema({
     avgResponseTime: {
         type: String,
         default: "15 Min"
+    },
+    profileViews: {
+        type: Number,
+        default: 0,
+        min: 0
     }
 
 }, {

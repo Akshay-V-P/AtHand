@@ -5,6 +5,7 @@ import {
     Check,
     ChevronLeft,
     Clock,
+    Heart,
     MapPin,
     ShieldCheck,
     Sparkles,
@@ -15,6 +16,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAppSelector } from '@/hooks/storeHook';
 import { useGeolocation } from '@/hooks/useGeolocation';
+import { useFavoriteIds } from '@/features/customer/account/hooks/useFavorites';
 import { Modal } from '@/shared/components/Modal';
 import {
     categoryServices,
@@ -80,6 +82,7 @@ export default function ProviderProfilePage() {
     const navigate = useNavigate();
     const { user, isAuthenticated } = useAppSelector((state) => state.auth);
     const geo = useGeolocation();
+    const { isFavorite, toggleFavorite, isToggling } = useFavoriteIds();
 
     const [profileData, setProfileData] = useState<PublicProviderProfileData | null>(null);
     const [loading, setLoading] = useState(true);
@@ -303,19 +306,42 @@ export default function ProviderProfilePage() {
                     </div>
                 </div>
 
-                {/* Experience & Direct Make Request Button */}
+                {/* Experience, Favorite & Direct Make Request Button */}
                 <div className="flex flex-row md:flex-col items-center md:items-end justify-between gap-4 shrink-0">
                     <span className="text-xs sm:text-sm font-semibold text-gray-700">
                         {provider.experience > 0 ? `${provider.experience}y Experience` : 'Verified Expert'}
                     </span>
 
-                    <button
-                        type="button"
-                        onClick={() => handleMakeRequest()}
-                        className="bg-[#2563EB] hover:bg-blue-700 active:scale-[0.99] text-white font-semibold px-7 py-2.5 rounded-xl text-sm shadow-xs transition-all cursor-pointer"
-                    >
-                        Make Request
-                    </button>
+                    <div className="flex items-center gap-2.5">
+                        <button
+                            type="button"
+                            disabled={isToggling}
+                            onClick={() => toggleFavorite(provider.id)}
+                            aria-label={isFavorite(provider.id) ? 'Remove from favorites' : 'Save to favorites'}
+                            title={isFavorite(provider.id) ? 'Remove from favorites' : 'Save to favorites'}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                                isFavorite(provider.id)
+                                    ? 'bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100'
+                                    : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-rose-600'
+                            }`}
+                        >
+                            <Heart
+                                size={16}
+                                className={isFavorite(provider.id) ? 'fill-rose-500 text-rose-500' : ''}
+                            />
+                            <span className="hidden sm:inline">
+                                {isFavorite(provider.id) ? 'Favorited' : 'Favorite'}
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => handleMakeRequest()}
+                            className="bg-[#2563EB] hover:bg-blue-700 active:scale-[0.99] text-white font-semibold px-7 py-2.5 rounded-xl text-sm shadow-xs transition-all cursor-pointer"
+                        >
+                            Make Request
+                        </button>
+                    </div>
                 </div>
             </section>
 
