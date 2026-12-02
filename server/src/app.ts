@@ -24,6 +24,7 @@ import { favoriteRoutes } from "./modules/favorite/container"
 import { adminDashboardRoutes } from "./modules/admin-dashboard/container"
 import { chatRoutes } from "./modules/chat/container"
 import { ticketRoutes } from "./modules/ticket/container"
+import { aiRoutes } from "./modules/ai/container"
 
 const app = express()
 
@@ -66,6 +67,7 @@ app.use('/api/notifications', notificationRoutes)
 app.use('/api/favorites', favoriteRoutes)
 app.use('/api/chat', chatRoutes)
 app.use('/api/tickets', ticketRoutes)
+app.use('/api/ai', aiRoutes)
 
 app.use(errorHandler)
 

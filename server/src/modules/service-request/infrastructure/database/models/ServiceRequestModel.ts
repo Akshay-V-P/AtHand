@@ -90,6 +90,28 @@ const ServiceRequestSchema = new mongoose.Schema({
     },
     preferredTimeSlot: {
         type: String
+    },
+    troubleshooting: {
+        sessionId: {
+            type: String,
+            default: null
+        },
+        diagnosis: {
+            type: String,
+            default: null
+        },
+        attemptedSteps: [{
+            type: String
+        }],
+        outcome: {
+            type: String,
+            enum: ["RESOLVED", "UNRESOLVED", "ESCALATED"]
+        }
+    },
+    source: {
+        type: String,
+        enum: ["MANUAL", "AI"],
+        default: "MANUAL"
     }
 }, {
     timestamps: true,
