@@ -11,6 +11,7 @@ import { AdminUpdateProviderServiceUsecase } from "./application/usecases/AdminU
 import { BlockProviderServiceUsecase } from "./application/usecases/BlockProviderServiceUsecase";
 import { FetchProvidersUsecase } from "./application/usecases/FetchProvidersUsecase";
 import { GetAdminProviderServicesUsecase } from "./application/usecases/GetAdminProviderServicesUsecase";
+import { GetProviderPerformanceMetricsUsecase } from "./application/usecases/GetProviderPerformanceMetricsUsecase";
 import { UnblockProviderServiceUsecase } from "./application/usecases/UnblockProviderServiceUsecase";
 import { UpdateProviderStatusUsecase } from "./application/usecases/UpdateProviderStatusUsecase";
 import { WalletRepositoryImpl } from "../wallet/infrastructure/database/repositories/WalletRepositoryImpl";
@@ -19,6 +20,7 @@ import { UpdateDocumentController } from "./presentation/controllers/documentsCo
 import { UpdateProviderStatusController } from "./presentation/controllers/documentsControllers/UpdateProviderStatusController";
 import { FetchProvidersController } from "./presentation/controllers/ProviderControllers/FetchProvidersController";
 import { GetProviderController } from "./presentation/controllers/ProviderControllers/GetProviderController";
+import { GetProviderMetricsController } from "./presentation/controllers/ProviderControllers/GetProviderMetricsController";
 import { UpdateProviderController } from "./presentation/controllers/ProviderControllers/UpdateProviderController";
 import { BlockProviderServiceController } from "./presentation/controllers/serviceControllers/BlockProviderServiceController";
 import { GetProviderServicesController } from "./presentation/controllers/serviceControllers/GetProviderServicesController";
@@ -47,6 +49,9 @@ const getAdminProviderServicesUsecase = new GetAdminProviderServicesUsecase(
     providerRepository,
     providerServiceRepository
 );
+const getProviderPerformanceMetricsUsecase = new GetProviderPerformanceMetricsUsecase(
+    providerRepository
+);
 const adminUpdateProviderServiceUsecase = new AdminUpdateProviderServiceUsecase(
     providerServiceRepository,
     categoryRepository
@@ -62,6 +67,7 @@ const updateProviderStatusController = new UpdateProviderStatusController(update
 const updateProviderController = new UpdateProviderController(updateProviderUsecase);
 
 const getProviderServicesController = new GetProviderServicesController(getAdminProviderServicesUsecase);
+const getProviderMetricsController = new GetProviderMetricsController(getProviderPerformanceMetricsUsecase);
 const updateProviderServiceController = new UpdateProviderServiceController(adminUpdateProviderServiceUsecase);
 const blockProviderServiceController = new BlockProviderServiceController(blockProviderServiceUsecase);
 const unblockProviderServiceController = new UnblockProviderServiceController(unblockProviderServiceUsecase);
@@ -74,6 +80,7 @@ const controllers = {
     updateProviderStatusController,
     updateProviderController,
     getProviderServicesController,
+    getProviderMetricsController,
     updateProviderServiceController,
     blockProviderServiceController,
     unblockProviderServiceController,

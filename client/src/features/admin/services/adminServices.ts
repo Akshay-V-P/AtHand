@@ -13,6 +13,7 @@ import type {
     GetTopProvidersParams,
 } from "../types/finance";
 import type { GetAdminDashboardParams } from "../types/dashboard";
+import type { ProviderMetricsPeriod } from "../types/providerMetrics";
 
 export const adminServices = {
     async getProviders(query?: object) {
@@ -36,6 +37,9 @@ export const adminServices = {
 
     async getProviderServices(providerId: string, params: IGetProviderServicesParams) {
         return adminApi.getProviderServices(providerId, params);
+    },
+    async getProviderMetrics(providerId: string, period: ProviderMetricsPeriod) {
+        return adminApi.getProviderMetrics(providerId, period);
     },
     async updateProviderService(serviceId: string, data: IAdminUpdateProviderServicePayload) {
         return adminApi.updateProviderService(serviceId, data);

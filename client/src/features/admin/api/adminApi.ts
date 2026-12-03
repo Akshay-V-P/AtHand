@@ -14,6 +14,10 @@ import type {
     GetAdminDashboardParams,
 } from "../types/dashboard";
 import type {
+    ProviderMetricsPeriod,
+    ProviderPerformanceMetricsApiResponse,
+} from "../types/providerMetrics";
+import type {
     FinanceApiResponse,
     FinancialSummary,
     GetCommissionLedgerParams,
@@ -31,6 +35,10 @@ export const adminApi = {
         api.patch(`/admin/provider/${id}`, data),
     getProviderServices: (providerId: string, params: IGetProviderServicesParams) =>
         api.get(`/admin/provider/${providerId}/services`, { params }),
+    getProviderMetrics: (providerId: string, period: ProviderMetricsPeriod) =>
+        api.get<ProviderPerformanceMetricsApiResponse>(`/admin/provider/${providerId}/metrics`, {
+            params: { period },
+        }),
     updateProviderService: (serviceId: string, data: IAdminUpdateProviderServicePayload) =>
         api.patch(`/admin/provider-service/${serviceId}`, data),
     blockProviderService: (serviceId: string, reason: string) =>

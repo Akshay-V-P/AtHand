@@ -25,6 +25,7 @@ export const createAdminProviderManageRoutes = (
     router.patch(ROUTES.UPDATE_PROVIDER_STATUS, controllers.updateProviderStatusController.updateProvider);
 
     router.get(ROUTES.PROVIDER_SERVICES, controllers.getProviderServicesController.getServices);
+    router.get(ROUTES.PROVIDER_METRICS, controllers.getProviderMetricsController.getMetrics);
     router.patch(
         ROUTES.PROVIDER_SERVICE_BY_ID,
         validate(adminUpdateProviderServiceSchema),

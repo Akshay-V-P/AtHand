@@ -8,6 +8,7 @@ export const RESPONSE_MESSAGES = {
     DOCUMENT_UPDATED: "Document updated successfully",
     UPDATED_PROVIDER: "Provider updated successfully",
     FETCHED_PROVIDER_SERVICES: "Provider services fetched successfully",
+    FETCHED_PROVIDER_METRICS: "Provider performance metrics fetched successfully",
     UPDATED_PROVIDER_SERVICE: "Provider service updated successfully",
     BLOCKED_PROVIDER_SERVICE: "Provider service blocked successfully",
     UNBLOCKED_PROVIDER_SERVICE: "Provider service unblocked successfully",
