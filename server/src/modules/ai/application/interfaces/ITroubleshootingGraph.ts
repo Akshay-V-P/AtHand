@@ -15,8 +15,16 @@ export interface TroubleshootingGraphResult {
   assistantResponse: string;
   nextAction: Decision | undefined;
   isResolved: boolean;
-}
 
+  symptoms: string[];
+  checksPerformed: {
+    check: string;
+    result: string;
+  }[];
+
+  diagnosis: string | undefined;
+  appliance: string | undefined;
+}
 export interface ITroubleshootingGraph {
   invoke(
     input: TroubleshootingGraphInput,

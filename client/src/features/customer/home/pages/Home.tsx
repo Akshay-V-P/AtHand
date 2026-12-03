@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Sparkles } from "lucide-react";
-import { Button } from "@/shared/components/Button";
+import { TroubleshootingChat } from "@/features/ai-troubleshooting";
 import CategoryCard from "@/features/customer/home/components/CategoryCard";
 import ServiceCard from "@/features/customer/home/components/ServiceCard";
 import FaqItem from "@/features/customer/home/components/FaqItem";
@@ -78,16 +78,8 @@ const Home = () => {
             Book verified local experts for home, office or personal needs - safe, reliable, and hassle-free.
           </p>
 
-          {/* Ask AI Search Bar */}
-          <div className="flex items-center bg-white/90 backdrop-blur-lg p-1.5 rounded-2xl w-full max-w-2xl h-14 shadow-xl border border-white/50">
-            <span className="sm:pl-4 text-gray-400">✨</span>
-            <input
-              type="text"
-              placeholder="What do you need help with?"
-              className="flex-1 bg-transparent px-2 sm:px-4 py-3 text-xs md:text-sm focus:outline-none text-gray-800 placeholder-gray-400"
-            />
-            <Button className="rounded-xl !px-2 md:h-auto">Ask AI</Button>
-          </div>
+          {/* Ask AI Troubleshooting Chat */}
+          <TroubleshootingChat />
         </div>
       </section>
 

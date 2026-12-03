@@ -12,6 +12,17 @@ export class TroubleshootingGraphAdapter
   }
 
   async invoke(input: any, config: any) {
-    return this.graph.invoke(input, config);
+    const result = await this.graph.invoke(input, config);
+
+    return {
+      assistantResponse: result.assistantResponse,
+      nextAction: result.nextAction,
+      isResolved: result.isResolved,
+      appliance: result.appliance,
+      symptoms: result.symptoms,
+      checksPerformed: result.checksPerformed,
+      diagnosis: result.diagnosis,
+      
+    };
   }
 }
