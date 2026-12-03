@@ -73,7 +73,12 @@ export class CreateServiceRequestUseCase {
             dto.providerId,
             undefined,
             serviceMode,
-            dto.providerServiceId
+            dto.providerServiceId,
+            undefined,
+            undefined,
+            undefined,
+            dto.source ?? "MANUAL",
+            dto.troubleshooting
         );
 
         const saved = await this.serviceRequestRepository.save(serviceRequest);

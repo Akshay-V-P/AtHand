@@ -72,7 +72,9 @@ export class ServiceRequestMapper {
             providerServiceId,
             targetProvider,
             targetService,
-            category
+            category,
+            raw.source || "MANUAL",
+            raw.troubleshooting
         );
     }
 
@@ -101,8 +103,12 @@ export class ServiceRequestMapper {
             productModel: entity.productModel,
             status: entity.status,
             preferredDate: entity.preferredDate,
-            preferredTimeSlot: entity.preferredTimeSlot
+            preferredTimeSlot: entity.preferredTimeSlot,
+            source: entity.source || "MANUAL"
         };
+        if (entity.troubleshooting) {
+            doc.troubleshooting = entity.troubleshooting;
+        }
         if (entity.providerId) {
             doc.providerId = entity.providerId;
         }

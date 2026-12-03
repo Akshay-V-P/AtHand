@@ -43,6 +43,6 @@ const serviceRequestControllers = {
     getNearbyServiceRequestsController
 };
 
-export { serviceRequestRepository };
+export { serviceRequestRepository, createServiceRequestUseCase };
 export type ServiceRequestControllerType = typeof serviceRequestControllers;
 export const serviceRequestRoutes = createServiceRequestRoutes(serviceRequestControllers);

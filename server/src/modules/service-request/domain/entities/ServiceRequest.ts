@@ -29,6 +29,15 @@ export interface TargetServiceSummary {
     startingPrice?: number;
 }
 
+export interface ServiceRequestTroubleshootingInfo {
+    sessionId?: string | null;
+    diagnosis?: string | null;
+    attemptedSteps?: string[];
+    outcome?: "RESOLVED" | "UNRESOLVED" | "ESCALATED";
+}
+
+export type ServiceRequestSource = "MANUAL" | "AI";
+
 export class ServiceRequest {
     constructor(
         public readonly userId: string,
@@ -56,5 +65,7 @@ export class ServiceRequest {
             name: string;
             commissionPercentage: number;
         },
+        public readonly source: ServiceRequestSource = "MANUAL",
+        public readonly troubleshooting?: ServiceRequestTroubleshootingInfo,
     ) { }
 }

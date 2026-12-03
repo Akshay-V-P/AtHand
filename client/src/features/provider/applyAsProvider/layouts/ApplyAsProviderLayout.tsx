@@ -33,7 +33,7 @@ const ApplyAsProviderLayout = () => {
                 .catch((error) => console.log(error));
         }
 
-        if (provider.status == "ACTIVE") navigate("/provider");
+        if (provider.status == "ACTIVE") navigate("/provider/dashboard");
     }, [provider]);
 
 

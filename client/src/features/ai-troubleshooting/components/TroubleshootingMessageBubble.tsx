@@ -16,6 +16,7 @@ import type {
 interface TroubleshootingMessageBubbleProps {
     message: TroubleshootingMessage;
     isLoading?: boolean;
+    hideEscalateActions?: boolean;
     onStartNewSession?: () => void;
     onNavigate?: () => void;
 }
@@ -59,6 +60,7 @@ function getActionBadge(nextAction?: TroubleshootingNextAction) {
 export function TroubleshootingMessageBubble({
     message,
     isLoading = false,
+    hideEscalateActions = false,
     onStartNewSession,
     onNavigate,
 }: TroubleshootingMessageBubbleProps) {
@@ -157,25 +159,26 @@ export function TroubleshootingMessageBubble({
                             </div>
                         )}
 
-                        {message.nextAction === "ESCALATE" && (
-                            <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-amber-200/80">
-                                <Link
-                                    to="/service-requests"
-                                    onClick={() => onNavigate?.()}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-semibold transition-colors"
-                                >
-                                    Request a Service
-                                    <ArrowRight className="w-3.5 h-3.5" />
-                                </Link>
-                                <Link
-                                    to="/services"
-                                    onClick={() => onNavigate?.()}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-amber-100/60 border border-amber-300 text-amber-950 text-xs font-semibold transition-colors"
-                                >
-                                    Browse Local Experts
-                                </Link>
-                            </div>
-                        )}
+                        {message.nextAction === "ESCALATE" &&
+                            !hideEscalateActions && (
+                                <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-amber-200/80">
+                                    <Link
+                                        to="/service-requests"
+                                        onClick={() => onNavigate?.()}
+                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-semibold transition-colors"
+                                    >
+                                        Request a Service
+                                        <ArrowRight className="w-3.5 h-3.5" />
+                                    </Link>
+                                    <Link
+                                        to="/services"
+                                        onClick={() => onNavigate?.()}
+                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-amber-100/60 border border-amber-300 text-amber-950 text-xs font-semibold transition-colors"
+                                    >
+                                        Browse Local Experts
+                                    </Link>
+                                </div>
+                            )}
                     </div>
                 ) : (
                     <div className="text-sm sm:text-[15px] leading-7 whitespace-pre-wrap break-words text-gray-800">

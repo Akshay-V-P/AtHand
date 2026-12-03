@@ -27,6 +27,13 @@ export interface CreateServiceRequestDTO {
     productModel?: string;
     preferredDate?: Date;
     preferredTimeSlot?: string;
+    source?: "MANUAL" | "AI";
+    troubleshooting?: {
+        sessionId?: string | null;
+        diagnosis?: string | null;
+        attemptedSteps?: string[];
+        outcome?: "RESOLVED" | "UNRESOLVED" | "ESCALATED";
+    };
 }
 
 export interface UpdateServiceRequestDTO {
@@ -37,6 +44,13 @@ export interface UpdateServiceRequestDTO {
     media?: string[];
     preferredDate?: Date;
     preferredTimeSlot?: string;
+    source?: "MANUAL" | "AI";
+    troubleshooting?: {
+        sessionId?: string | null;
+        diagnosis?: string | null;
+        attemptedSteps?: string[];
+        outcome?: "RESOLVED" | "UNRESOLVED" | "ESCALATED";
+    };
 }
 
 export interface GetServiceRequestsDTO {
