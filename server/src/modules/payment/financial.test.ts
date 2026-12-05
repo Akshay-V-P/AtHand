@@ -37,9 +37,11 @@ class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository 
     private currentId = 1;
 
     async create(data: Omit<PlatformCommissionLedger, "id">): Promise<PlatformCommissionLedger> {
-        // Enforce uniqueness of orderId
+        // Enforce uniqueness of (orderId, chargeType)
+        const incomingChargeType = data.chargeType || 'ORDER_PAYMENT';
         for (const record of this.ledgers.values()) {
-            if (record.orderId === data.orderId) {
+            const existingChargeType = record.chargeType || 'ORDER_PAYMENT';
+            if (record.orderId === data.orderId && existingChargeType === incomingChargeType) {
                 const err: any = new Error("E11000 duplicate key error");
                 err.code = 11000;
                 throw err;
@@ -50,6 +52,7 @@ class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository 
         const record: PlatformCommissionLedger = {
             id,
             ...data,
+            chargeType: incomingChargeType,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -64,6 +67,18 @@ class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository 
     async findByOrderId(orderId: string): Promise<PlatformCommissionLedger | null> {
         for (const record of this.ledgers.values()) {
             if (record.orderId === orderId) return record;
+        }
+        return null;
+    }
+
+    async findByOrderIdAndChargeType(
+        orderId: string,
+        chargeType: NonNullable<PlatformCommissionLedger['chargeType']>
+    ): Promise<PlatformCommissionLedger | null> {
+        for (const record of this.ledgers.values()) {
+            if (record.orderId === orderId && (record.chargeType || 'ORDER_PAYMENT') === chargeType) {
+                return record;
+            }
         }
         return null;
     }

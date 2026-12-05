@@ -43,7 +43,7 @@ const getDocumentsUsecase = new GetDocumentsUsecase(documentRepository);
 const updateDocumentUsecase = new UpdateDocumentUsecase(documentRepository, providerRepository, providerDraftRepository);
 const updateProviderStatusUsecase = new UpdateProviderStatusUsecase(providerRepository, documentRepository, walletRepository, eventBus);
 
-const updateProviderUsecase = new UpdateProviderUsecase(providerRepository);
+const updateProviderUsecase = new UpdateProviderUsecase(providerRepository, categoryRepository);
 
 const getAdminProviderServicesUsecase = new GetAdminProviderServicesUsecase(
     providerRepository,

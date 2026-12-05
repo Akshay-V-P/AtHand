@@ -58,11 +58,16 @@ export class VerifyPaymentUseCase {
         }
 
         
+        const isOrderChargePurpose =
+            payment.purpose === PaymentPurpose.ORDER_PAYMENT ||
+            payment.purpose === PaymentPurpose.TRAVEL_FEE ||
+            payment.purpose === PaymentPurpose.DIAGNOSTIC_FEE;
+
         if (payment.status === PaymentStatus.COMPLETED) {
             return {
                 success: true,
                 paymentId: payment.id,
-                orderId: payment.purpose === PaymentPurpose.ORDER_PAYMENT ? payment.referenceId : undefined,
+                orderId: isOrderChargePurpose ? payment.referenceId : undefined,
                 status: payment.status,
                 amount: payment.amount,
                 currency: payment.currency,
@@ -130,17 +135,21 @@ export class VerifyPaymentUseCase {
         });
 
         
-        if (payment.purpose === PaymentPurpose.ORDER_PAYMENT) {
+        if (isOrderChargePurpose) {
             const paymentMethodStr = `RAZORPAY_${rzpPayment.method?.toUpperCase() || "ONLINE"}`;
+            const chargeType = payment.purpose as "ORDER_PAYMENT" | "TRAVEL_FEE" | "DIAGNOSTIC_FEE";
             await this.distributeOrderPaymentUseCase.execute({
                 orderId: payment.referenceId,
                 paymentId: payment.id,
                 paymentMethod: paymentMethodStr,
+                chargeType,
             });
             await this.processOrderPaymentUseCase.execute({
                 orderId: payment.referenceId,
                 customerId: payment.userId,
                 paymentMethod: paymentMethodStr,
+                chargeType,
+                paymentReference: dto.razorpayPaymentId || payment.id,
             });
         } else if (payment.purpose === PaymentPurpose.WALLET_TOPUP) {
             await this.createWalletTransactionUseCase.execute({
@@ -158,7 +167,7 @@ export class VerifyPaymentUseCase {
         return {
             success: true,
             paymentId: payment.id,
-            orderId: payment.purpose === PaymentPurpose.ORDER_PAYMENT ? payment.referenceId : undefined,
+            orderId: isOrderChargePurpose ? payment.referenceId : undefined,
             status: PaymentStatus.COMPLETED,
             amount: payment.amount,
             currency: payment.currency,

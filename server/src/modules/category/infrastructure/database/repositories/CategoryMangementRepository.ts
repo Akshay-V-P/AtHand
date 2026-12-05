@@ -55,7 +55,11 @@ export class CategoryMangementRepository extends BaseRepository<CategorySchemaTy
                 icon: doc.icon ?? undefined,
                 status: doc.status as CategoryStatus,
                 subCategoryCount: 0,
-                activeProvidersCount: 0
+                activeProvidersCount: 0,
+                minTravelFee: doc.minTravelFee ?? 0,
+                maxTravelFee: doc.maxTravelFee ?? 5000,
+                minDiagnosticFee: doc.minDiagnosticFee ?? 0,
+                maxDiagnosticFee: doc.maxDiagnosticFee ?? 5000,
             })),
             totalItems,
             page,

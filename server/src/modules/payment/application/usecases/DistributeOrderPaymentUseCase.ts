@@ -1,5 +1,5 @@
 import { ICommissionLedgerRepository } from "../../domain/interfaces/ICommissionLedgerRepository";
-import { PlatformCommissionLedger, PlatformCommissionStatus } from "../../domain/entities/PlatformCommissionLedger";
+import { CommissionChargeType, PlatformCommissionLedger, PlatformCommissionStatus } from "../../domain/entities/PlatformCommissionLedger";
 import { OrderRepository } from "../../../order/infrastructure/database/repositories/OrderRepository";
 import { IWalletRepository } from "../../../wallet/domain/repositories/IWalletRepository";
 import { IWalletTransactionRepository } from "../../../wallet/domain/repositories/IWalletTransactionRepository";
@@ -10,6 +10,7 @@ import { IQuoteRepository } from "../../../quote/domain/interfaces/IQuoteReposit
 import { IPaymentRepository } from "../../domain/interfaces/IPaymentRepository";
 import { OrderCommissionResolver } from "../../domain/services/OrderCommissionResolver";
 import { PaymentBreakdown } from "../../domain/services/CommissionCalculator";
+import { ServiceMode } from "../../../../shared/enums/ServiceMode";
 import { WalletStatus, WalletType } from "../../../wallet/domain/entities/Wallet";
 import {
     WalletTransactionCategory,
@@ -28,6 +29,7 @@ export interface DistributeOrderPaymentInput {
     orderId: string;
     paymentId?: string;
     paymentMethod: string;
+    chargeType?: CommissionChargeType;
 }
 
 export interface DistributeOrderPaymentResult {
@@ -51,13 +53,26 @@ export class DistributeOrderPaymentUseCase {
         private readonly eventBus?: IEventBus
     ) { }
 
+    private async findExistingLedger(orderId: string, chargeType: CommissionChargeType): Promise<PlatformCommissionLedger | null> {
+        if (this.commissionLedgerRepository.findByOrderIdAndChargeType) {
+            return this.commissionLedgerRepository.findByOrderIdAndChargeType(orderId, chargeType);
+        }
+        const legacy = await this.commissionLedgerRepository.findByOrderId(orderId);
+        if (legacy && (legacy.chargeType || "ORDER_PAYMENT") === chargeType) {
+            return legacy;
+        }
+        return null;
+    }
+
     async execute(input: DistributeOrderPaymentInput): Promise<DistributeOrderPaymentResult> {
         if (!input.orderId) {
             throw new BadRequestError("Order ID is required for financial distribution");
         }
 
-        // 1. Idempotency Check: Commission already allocated?
-        const existingLedger = await this.commissionLedgerRepository.findByOrderId(input.orderId);
+        const chargeType: CommissionChargeType = input.chargeType || "ORDER_PAYMENT";
+
+        // 1. Idempotency Check: Commission already allocated for this charge type?
+        const existingLedger = await this.findExistingLedger(input.orderId, chargeType);
         if (existingLedger) {
             return {
                 ledger: existingLedger,
@@ -90,8 +105,6 @@ export class DistributeOrderPaymentUseCase {
         }
 
         // 4. Resolve Commission Breakdown
-        // If paymentId is passed and payment already carries an immutable breakdown snapshot, use it.
-        // Otherwise, resolve dynamically using OrderCommissionResolver.
         let breakdown: PaymentBreakdown;
         let categoryId: string = providerId;
         let categoryName: string = "Service";
@@ -103,7 +116,6 @@ export class DistributeOrderPaymentUseCase {
 
         if (existingPayment?.breakdown) {
             breakdown = existingPayment.breakdown;
-            // Resolve category name for audit record
             const requestId = (order.requestId as any)?._id?.toString() || order.requestId?.toString();
             if (requestId) {
                 const sr = await this.serviceRequestRepository.findById(requestId);
@@ -112,6 +124,40 @@ export class DistributeOrderPaymentUseCase {
                     const cat = await this.categoryRepository.findById(categoryId);
                     if (cat) categoryName = cat.name;
                 }
+            }
+        } else if (chargeType === "TRAVEL_FEE") {
+            if (order.serviceMode !== ServiceMode.ONSITE || !order.charges?.travel?.applicable || !(order.charges.travel.amount > 0)) {
+                throw new BadRequestError("Order is not eligible for travel fee distribution");
+            }
+            const resolved = await OrderCommissionResolver.resolveForFee(
+                order,
+                order.charges.travel.amount,
+                this.categoryRepository,
+                this.serviceRequestRepository,
+                this.providerRepository
+            );
+            breakdown = resolved.breakdown;
+            categoryId = resolved.categoryId;
+            categoryName = resolved.categoryName;
+            if (existingPayment?.id && this.paymentRepository) {
+                await this.paymentRepository.update(existingPayment.id, { breakdown });
+            }
+        } else if (chargeType === "DIAGNOSTIC_FEE") {
+            if (!order.charges?.diagnostic?.performed || !(order.charges.diagnostic.fee > 0)) {
+                throw new BadRequestError("Order is not eligible for diagnostic fee distribution");
+            }
+            const resolved = await OrderCommissionResolver.resolveForFee(
+                order,
+                order.charges.diagnostic.fee,
+                this.categoryRepository,
+                this.serviceRequestRepository,
+                this.providerRepository
+            );
+            breakdown = resolved.breakdown;
+            categoryId = resolved.categoryId;
+            categoryName = resolved.categoryName;
+            if (existingPayment?.id && this.paymentRepository) {
+                await this.paymentRepository.update(existingPayment.id, { breakdown });
             }
         } else {
             const resolved = await OrderCommissionResolver.resolve(
@@ -125,7 +171,6 @@ export class DistributeOrderPaymentUseCase {
             categoryId = resolved.categoryId;
             categoryName = resolved.categoryName;
 
-            // Persist the computed breakdown on payment for future retries/auditing
             if (existingPayment?.id && this.paymentRepository) {
                 await this.paymentRepository.update(existingPayment.id, {
                     breakdown,
@@ -137,7 +182,7 @@ export class DistributeOrderPaymentUseCase {
         const commissionAmount = breakdown.totalCommissionAmount;
         const providerEarnings = breakdown.providerEarning;
 
-        // 5. Resolve or create Provider's PROVIDER wallet
+        // 5. Resolve or create Provider's PROVIDER wallet & verify it is not blocked BEFORE inserting ledger
         let providerWallet = await this.walletRepository.findByUserAndType(
             providerUserId,
             WalletType.PROVIDER
@@ -158,35 +203,12 @@ export class DistributeOrderPaymentUseCase {
             throw new BadRequestError("Provider wallet is blocked; cannot credit earnings");
         }
 
-        // 6. Credit Provider Wallet only with net earnings
-        const newBalance = Math.round((providerWallet.balance + providerEarnings) * 100) / 100;
-        const updatedWallet = await this.walletRepository.update(providerWallet.id!, {
-            balance: newBalance,
-        });
-
-        if (!updatedWallet) {
-            throw new BadRequestError("Failed to update provider wallet balance");
-        }
-
-        const description = `Earnings for Order #${order.orderNumber || order.id} (Gross: ₹${grossAmount.toFixed(2)}, Parts: ₹${breakdown.partsAmount.toFixed(2)} @ ${breakdown.partsCommissionPercentage}%, Labour: ₹${breakdown.labourAmount.toFixed(2)} @ ${breakdown.labourCommissionPercentage}%, Platform Commission: -₹${commissionAmount.toFixed(2)})`;
-
-        const createdTransaction = await this.walletTransactionRepository.create({
-            walletId: providerWallet.id!,
-            type: WalletTransactionType.CREDIT,
-            category: WalletTransactionCategory.EARNING,
-            amount: providerEarnings,
-            balanceAfter: newBalance,
-            status: WalletTransactionStatus.COMPLETED,
-            referenceType: WalletTransactionReferenceType.ORDER,
-            referenceId: order.id || input.orderId,
-            description,
-        });
-
-        // 7. Record Platform Commission Ledger Entry (Immutable snapshot)
+        // 6. Insert Platform Commission Ledger Entry FIRST (Concurrency-safe idempotency lock)
         let ledger: PlatformCommissionLedger;
         try {
             ledger = await this.commissionLedgerRepository.create({
                 orderId: input.orderId,
+                chargeType,
                 paymentId: input.paymentId,
                 providerId,
                 providerUserId,
@@ -209,8 +231,7 @@ export class DistributeOrderPaymentUseCase {
                 labourCommissionAmount: breakdown.labourCommissionAmount,
             });
         } catch (err: any) {
-            // Concurrent race safety: if another thread created ledger simultaneously
-            const concurrentLedger = await this.commissionLedgerRepository.findByOrderId(input.orderId);
+            const concurrentLedger = await this.findExistingLedger(input.orderId, chargeType);
             if (concurrentLedger) {
                 return {
                     ledger: concurrentLedger,
@@ -222,28 +243,73 @@ export class DistributeOrderPaymentUseCase {
             throw err;
         }
 
+        // 7. Credit Provider Wallet only with net earnings
+        let createdTransactionId = order.id || input.orderId;
+        let newBalance = providerWallet.balance;
+
         if (providerEarnings > 0) {
+            newBalance = Math.round((providerWallet.balance + providerEarnings) * 100) / 100;
+            const updatedWallet = await this.walletRepository.update(providerWallet.id!, {
+                balance: newBalance,
+            });
+
+            if (!updatedWallet) {
+                throw new BadRequestError("Failed to update provider wallet balance");
+            }
+
+            let description: string;
+            if (chargeType === "TRAVEL_FEE") {
+                description = `Onsite travel fee earnings for Order #${order.orderNumber || order.id} (Gross: ₹${grossAmount.toFixed(2)}, Commission @ ${breakdown.labourCommissionPercentage}%: -₹${commissionAmount.toFixed(2)})`;
+            } else if (chargeType === "DIAGNOSTIC_FEE") {
+                description = `Diagnostic fee earnings for Order #${order.orderNumber || order.id} (Gross: ₹${grossAmount.toFixed(2)}, Commission @ ${breakdown.labourCommissionPercentage}%: -₹${commissionAmount.toFixed(2)})`;
+            } else {
+                description = `Earnings for Order #${order.orderNumber || order.id} (Gross: ₹${grossAmount.toFixed(2)}, Parts: ₹${breakdown.partsAmount.toFixed(2)} @ ${breakdown.partsCommissionPercentage}%, Labour: ₹${breakdown.labourAmount.toFixed(2)} @ ${breakdown.labourCommissionPercentage}%, Platform Commission: -₹${commissionAmount.toFixed(2)})`;
+            }
+
+            const createdTransaction = await this.walletTransactionRepository.create({
+                walletId: providerWallet.id!,
+                type: WalletTransactionType.CREDIT,
+                category: WalletTransactionCategory.EARNING,
+                amount: providerEarnings,
+                balanceAfter: newBalance,
+                status: WalletTransactionStatus.COMPLETED,
+                referenceType: WalletTransactionReferenceType.ORDER,
+                referenceId: order.id || input.orderId,
+                description,
+            });
+            if (createdTransaction?.id) {
+                createdTransactionId = createdTransaction.id;
+            }
+
             this.eventBus?.publish<WalletCreditedEvent>(
                 EVENT_TYPES.WALLET_CREDITED,
                 {
                     userId: providerUserId,
                     recipientRole: UserRole.PROVIDER,
                     amount: providerEarnings,
-                    transactionId: createdTransaction?.id || order.id || input.orderId,
+                    transactionId: createdTransactionId,
                     balanceAfter: newBalance,
                 }
             );
         }
 
+        const chargeLabel =
+            chargeType === "TRAVEL_FEE"
+                ? "Onsite travel fee"
+                : chargeType === "DIAGNOSTIC_FEE"
+                ? "Diagnostic fee"
+                : "Order payment";
+
         this.eventBus?.publish<AdminNotificationEvent>(
             EVENT_TYPES.ADMIN_NOTIFICATION,
             {
                 type: "PAYMENT_SETTLED",
-                title: "Order payment settled",
-                message: `Order #${order.orderNumber || input.orderId} settled (Gross: ₹${grossAmount.toFixed(2)}, Commission: ₹${commissionAmount.toFixed(2)}).`,
+                title: `${chargeLabel} settled`,
+                message: `${chargeLabel} for Order #${order.orderNumber || input.orderId} settled (Gross: ₹${grossAmount.toFixed(2)}, Commission: ₹${commissionAmount.toFixed(2)}).`,
                 data: {
                     orderId: order.id || input.orderId,
                     orderNumber: order.orderNumber,
+                    chargeType,
                     amount: grossAmount,
                     commissionAmount,
                 },

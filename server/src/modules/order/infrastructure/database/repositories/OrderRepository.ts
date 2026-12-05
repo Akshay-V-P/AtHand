@@ -407,6 +407,7 @@ export class OrderRepository {
             repairEstimate: doc.repairEstimate,
             completionDetails: doc.completionDetails,
             payment: doc.payment,
+            charges: doc.charges,
             review: doc.review,
             createdAt: doc.createdAt,
             updatedAt: doc.updatedAt

@@ -18,6 +18,9 @@ export class ServiceRequestMapper {
                 location: raw.providerId.location,
                 averageRating: raw.providerId.averageRating,
                 totalReviews: raw.providerId.totalReviews,
+                offersOnsite: Boolean(raw.providerId.offersOnsite),
+                travelFee: typeof raw.providerId.travelFee === "number" ? raw.providerId.travelFee : 0,
+                defaultDiagnosticFee: typeof raw.providerId.defaultDiagnosticFee === "number" ? raw.providerId.defaultDiagnosticFee : 0,
             }
             : undefined;
 

@@ -3,7 +3,9 @@ import { IOrder, IWorkProofPhoto } from "../../domain/entities/OrderEntity";
 import { OrderStatus } from "../../domain/enums/OrderStatus";
 import { AppError } from "../../../../shared/errors/AppError";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
+import mongoose from "mongoose";
 import ProviderModel from "../../../provider/infrastructure/database/models/ProviderModel";
+import { IProviderRepository } from "../../../provider/domain/repositories/IProviderRepository";
 import { IEventBus } from "../../../../shared/events/IEventBus";
 import { OrderStatusEvent } from "../../../../shared/events/EventPayloads";
 import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
@@ -13,7 +15,8 @@ import { extractEntityId, publishOrderSync } from "../utils/orderActorHelpers";
 export class CompleteRepairUseCase {
     constructor(
         private orderRepository: OrderRepository,
-        private readonly eventBus:IEventBus,
+        private readonly eventBus: IEventBus,
+        private readonly providerRepository?: IProviderRepository
     ) { }
 
     async execute(data: {
@@ -30,9 +33,18 @@ export class CompleteRepairUseCase {
             order.providerId?.toString();
 
         const rawProvId = (order.providerId as any)?._id?.toString() || order.providerId?.toString();
-        const isProvider = rawProvId ? await ProviderModel.exists({ _id: rawProvId, userId: data.providerUserId }) : false;
+        let isAuthorized = providerUserId === data.providerUserId;
+        if (!isAuthorized && rawProvId && this.providerRepository) {
+            const matchedProvider = await this.providerRepository.findById(rawProvId);
+            if (matchedProvider && matchedProvider.userId?.toString() === data.providerUserId) {
+                isAuthorized = true;
+            }
+        }
+        if (!isAuthorized && rawProvId && mongoose.Types.ObjectId.isValid(rawProvId) && mongoose.connection.readyState === 1) {
+            isAuthorized = Boolean(await ProviderModel.exists({ _id: rawProvId, userId: data.providerUserId }));
+        }
 
-        if (providerUserId !== data.providerUserId && !isProvider) {
+        if (!isAuthorized) {
             throw new AppError("Unauthorized: Only the assigned technician can mark repair completed", HttpStatus.FORBIDDEN);
         }
 

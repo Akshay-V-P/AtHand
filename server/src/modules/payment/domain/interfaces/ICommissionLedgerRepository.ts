@@ -1,4 +1,4 @@
-import { PlatformCommissionLedger } from "../entities/PlatformCommissionLedger";
+import { CommissionChargeType, PlatformCommissionLedger } from "../entities/PlatformCommissionLedger";
 
 export interface CommissionLedgerFilter {
     page: number;
@@ -73,6 +73,7 @@ export interface ICommissionLedgerRepository {
     create(data: Omit<PlatformCommissionLedger, "id">): Promise<PlatformCommissionLedger>;
     findById(id: string): Promise<PlatformCommissionLedger | null>;
     findByOrderId(orderId: string): Promise<PlatformCommissionLedger | null>;
+    findByOrderIdAndChargeType?(orderId: string, chargeType: CommissionChargeType): Promise<PlatformCommissionLedger | null>;
     findByPaymentId(paymentId: string): Promise<PlatformCommissionLedger | null>;
     update(id: string, data: Partial<PlatformCommissionLedger>): Promise<PlatformCommissionLedger | null>;
     findAll(filter: CommissionLedgerFilter): Promise<PaginatedCommissionLedgerResult>;

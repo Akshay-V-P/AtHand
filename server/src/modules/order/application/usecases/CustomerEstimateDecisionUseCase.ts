@@ -45,13 +45,25 @@ export class CustomerEstimateDecisionUseCase {
         const providerUserId = await resolveProviderUserId(order.providerId);
 
         if (data.action === 'APPROVE') {
+            const existingCharges = order.charges;
             const updated = await this.orderRepository.update(data.orderId, {
                 status: OrderStatus.REPAIR_IN_PROGRESS,
                 repairEstimate: {
                     ...order.repairEstimate,
                     status: 'APPROVED',
                     decidedAt: now
-                }
+                },
+                ...(existingCharges
+                    ? {
+                        charges: {
+                            ...existingCharges,
+                            diagnostic: {
+                                ...existingCharges.diagnostic,
+                                status: 'NOT_REQUIRED',
+                            },
+                        },
+                    }
+                    : {}),
             });
             if (!updated) throw new AppError("Failed to approve estimate", HttpStatus.INTERNAL_SERVER_ERROR);
 
@@ -84,7 +96,74 @@ export class CustomerEstimateDecisionUseCase {
 
             return updated;
         } else {
-            
+            const diagnosticPerformed = Boolean(order.charges?.diagnostic?.performed);
+            const diagnosticFee = Number(order.charges?.diagnostic?.fee || 0);
+            const requiresDiagnosticPayment = diagnosticPerformed && diagnosticFee > 0;
+
+            const existingTravel = order.charges?.travel ?? {
+                applicable: false,
+                amount: 0,
+                paymentStatus: "NOT_REQUIRED" as const,
+            };
+
+            if (requiresDiagnosticPayment) {
+                const updated = await this.orderRepository.update(data.orderId, {
+                    status: OrderStatus.DIAGNOSTIC_FEE_PENDING,
+                    repairEstimate: {
+                        ...order.repairEstimate,
+                        status: 'REJECTED',
+                        rejectionReason: data.rejectionReason || "Customer declined estimate",
+                        decidedAt: now
+                    },
+                    charges: {
+                        travel: existingTravel,
+                        diagnostic: {
+                            ...(order.charges!.diagnostic),
+                            performed: true,
+                            fee: diagnosticFee,
+                            status: 'PENDING',
+                        },
+                    },
+                });
+                if (!updated) throw new AppError("Failed to decline estimate", HttpStatus.INTERNAL_SERVER_ERROR);
+
+                const customerUserId = extractEntityId(updated.customerId);
+                if (customerUserId) {
+                    this.eventBus?.publish<OrderStatusEvent>(
+                        EVENT_TYPES.ORDER_STATUS_EVENT,
+                        {
+                            userId: customerUserId,
+                            recipientRole: UserRole.USER,
+                            status: "Diagnostic fee pending",
+                            orderNumber: updated.orderNumber,
+                            title: "Diagnostic fee payment required",
+                            message: `You declined the repair estimate for order #${updated.orderNumber}. Please pay the diagnostic fee of ₹${diagnosticFee} to close the order.`,
+                            data: { orderId: updated.id, orderNumber: updated.orderNumber, diagnosticFee },
+                        }
+                    );
+                }
+
+                if (providerUserId) {
+                    this.eventBus?.publish<OrderStatusEvent>(
+                        EVENT_TYPES.ORDER_STATUS_EVENT,
+                        {
+                            userId: providerUserId,
+                            recipientRole: UserRole.PROVIDER,
+                            status: "Diagnostic fee pending",
+                            orderNumber: updated.orderNumber,
+                            title: "Estimate declined — diagnostic fee pending",
+                            message: `Customer declined the repair estimate for order #${updated.orderNumber}. Awaiting ₹${diagnosticFee} diagnostic fee payment.`,
+                            data: { orderId: updated.id, orderNumber: updated.orderNumber, diagnosticFee },
+                        }
+                    );
+                }
+
+                await publishOrderSync(this.eventBus, updated, "UPDATED");
+
+                return updated;
+            }
+
+            // Scenario C: Inspection only (no diagnosis performed or fee === 0)
             const updated = await this.orderRepository.update(data.orderId, {
                 status: OrderStatus.CLOSED_WITHOUT_REPAIR,
                 repairEstimate: {
@@ -92,7 +171,20 @@ export class CustomerEstimateDecisionUseCase {
                     status: 'REJECTED',
                     rejectionReason: data.rejectionReason || "Customer declined estimate",
                     decidedAt: now
-                }
+                },
+                ...(order.charges
+                    ? {
+                          charges: {
+                              travel: existingTravel,
+                              diagnostic: {
+                                  ...order.charges.diagnostic,
+                                  performed: false,
+                                  fee: 0,
+                                  status: 'NOT_REQUIRED' as const,
+                              },
+                          },
+                      }
+                    : {}),
             });
             if (!updated) throw new AppError("Failed to decline estimate", HttpStatus.INTERNAL_SERVER_ERROR);
 
@@ -106,6 +198,22 @@ export class CustomerEstimateDecisionUseCase {
                 }
             }
 
+            const customerUserId = extractEntityId(updated.customerId);
+            if (customerUserId) {
+                this.eventBus?.publish<OrderStatusEvent>(
+                    EVENT_TYPES.ORDER_STATUS_EVENT,
+                    {
+                        userId: customerUserId,
+                        recipientRole: UserRole.USER,
+                        status: "Closed without repair",
+                        orderNumber: updated.orderNumber,
+                        title: "Order closed without repair",
+                        message: `Order #${updated.orderNumber} has been closed without repair. No diagnostic fee was charged.`,
+                        data: { orderId: updated.id, orderNumber: updated.orderNumber },
+                    }
+                );
+            }
+
             if (providerUserId) {
                 this.eventBus?.publish<OrderStatusEvent>(
                     EVENT_TYPES.ORDER_STATUS_EVENT,
@@ -115,7 +223,7 @@ export class CustomerEstimateDecisionUseCase {
                         status: "Estimate declined",
                         orderNumber: updated.orderNumber,
                         title: "Repair estimate declined",
-                        message: `Customer declined the repair estimate for order #${updated.orderNumber}.`,
+                        message: `Customer declined the repair estimate for order #${updated.orderNumber}. Order closed without repair (no diagnostic fee).`,
                         data: { orderId: updated.id, orderNumber: updated.orderNumber },
                     }
                 );

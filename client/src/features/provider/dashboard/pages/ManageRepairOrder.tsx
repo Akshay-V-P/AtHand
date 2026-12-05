@@ -5,6 +5,7 @@ import type { Order, OrderStatus, WorkStage, IEstimateItem, IWorkProofPhoto } fr
 import { uploadFileToS3, resolveMultipleDisplayUrls } from '../../../../services/imageService';
 import PresignedImage from '../../../../shared/components/PresignedImage';
 import { useRealtimeEvents } from '@/shared/hooks/useRealtimeEvents';
+import { useAppSelector } from '@/hooks/storeHook';
 import {
     ArrowLeft,
     Wrench,
@@ -34,6 +35,7 @@ import { CreateTicketModal } from '@/features/tickets';
 export default function ManageRepairOrder() {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const providerState = useAppSelector((state) => state.provider);
 
     const [order, setOrder] = useState<Order | null>(null);
     const [loading, setLoading] = useState(true);
@@ -62,6 +64,9 @@ export default function ManageRepairOrder() {
     const [laborCost, setLaborCost] = useState<number>(0);
     const [warranty, setWarranty] = useState<string>('30-day service warranty');
     const [repairNotes, setRepairNotes] = useState<string>('');
+    const [diagnosticPerformed, setDiagnosticPerformed] = useState<boolean>(false);
+    const [diagnosticFee, setDiagnosticFee] = useState<number>(0);
+    const [diagnosticWorkDescription, setDiagnosticWorkDescription] = useState<string>('');
     const [isSubmittingEstimate, setIsSubmittingEstimate] = useState(false);
 
     // Completion Form State
@@ -105,6 +110,26 @@ export default function ManageRepairOrder() {
                     }
                     if (ord.repairEstimate?.notes) {
                         setRepairNotes(ord.repairEstimate.notes);
+                    }
+
+                    // Populate Diagnostic Charge Snapshot or Provider Default
+                    const configuredDiagDefault =
+                        typeof ord.providerId === 'object' && ord.providerId?.defaultDiagnosticFee !== undefined
+                            ? Number(ord.providerId.defaultDiagnosticFee)
+                            : Number(providerState?.defaultDiagnosticFee ?? 0);
+
+                    if (ord.charges?.diagnostic) {
+                        setDiagnosticPerformed(Boolean(ord.charges.diagnostic.performed));
+                        setDiagnosticFee(
+                            ord.charges.diagnostic.performed
+                                ? Number(ord.charges.diagnostic.fee ?? configuredDiagDefault)
+                                : configuredDiagDefault
+                        );
+                        setDiagnosticWorkDescription(ord.charges.diagnostic.description || '');
+                    } else {
+                        setDiagnosticPerformed(false);
+                        setDiagnosticFee(configuredDiagDefault);
+                        setDiagnosticWorkDescription('');
                     }
 
                     // Populate Completion
@@ -190,14 +215,29 @@ export default function ManageRepairOrder() {
         const finalPartsTotal = directParts > 0 ? directParts : itemsParts;
         const finalLaborTotal = Number(laborCost || 0);
 
-        if (finalPartsTotal <= 0 && finalLaborTotal <= 0) {
-            toast.error('Please provide at least a parts charge or labor charge with a valid price');
+        if (finalPartsTotal < 0 || finalLaborTotal < 0) {
+            toast.error('Parts and labor charges cannot be negative');
+            return;
+        }
+        if (finalPartsTotal === 0 && finalLaborTotal === 0 && diagnosticPerformed) {
+            toast.error('Please provide at least a parts charge or labor charge for the repair estimate');
+            return;
+        }
+
+        if (diagnosticPerformed && !diagnosticWorkDescription.trim()) {
+            toast.error('Please describe the diagnostic work performed');
+            return;
+        }
+
+        const effectiveDiagnosticFee = diagnosticPerformed ? Number(diagnosticFee || 0) : 0;
+        if (diagnosticPerformed && (isNaN(effectiveDiagnosticFee) || effectiveDiagnosticFee < 0)) {
+            toast.error('Please enter a valid non-negative diagnostic fee');
             return;
         }
 
         const itemsToSubmit = validItems.length > 0 ? validItems : [
             ...(finalPartsTotal > 0 ? [{ title: 'Repair Parts & Components', amount: finalPartsTotal, type: 'PARTS' }] : []),
-            ...(finalLaborTotal > 0 ? [{ title: 'Service & Diagnostic Labor', amount: finalLaborTotal, type: 'SERVICE' }] : []),
+            ...(finalLaborTotal > 0 ? [{ title: 'Service & Repair Labor', amount: finalLaborTotal, type: 'SERVICE' }] : []),
         ];
 
         const totalAmount = finalPartsTotal + finalLaborTotal;
@@ -211,7 +251,10 @@ export default function ManageRepairOrder() {
                 totalAmount,
                 warranty,
                 notes: repairNotes,
-                updatedIssues: identifiedIssues.filter(i => i.trim().length > 0)
+                updatedIssues: identifiedIssues.filter(i => i.trim().length > 0),
+                diagnosticPerformed,
+                diagnosticFee: effectiveDiagnosticFee,
+                diagnosticWorkDescription: diagnosticWorkDescription.trim() || undefined,
             });
             if (res.data.success) {
                 toast.success('Updated bill and problems submitted to customer for approval!');
@@ -302,10 +345,12 @@ export default function ManageRepairOrder() {
     const getStatusBadge = (status: OrderStatus | string) => {
         const map: Record<string, { label: string; bg: string; text: string }> = {
             REQUESTED: { label: 'Requested', bg: 'bg-gray-100', text: 'text-gray-700' },
+            TRAVEL_FEE_PENDING: { label: 'Travel Fee Due', bg: 'bg-amber-100', text: 'text-amber-800' },
             ACCEPTED: { label: 'Accepted', bg: 'bg-blue-100', text: 'text-blue-800' },
             SCHEDULED: { label: 'Scheduled', bg: 'bg-blue-100', text: 'text-blue-800' },
             DIAGNOSIS_IN_PROGRESS: { label: 'Diagnosing', bg: 'bg-amber-100', text: 'text-amber-800' },
             ESTIMATE_PENDING_APPROVAL: { label: 'Awaiting Estimate Approval', bg: 'bg-purple-100', text: 'text-purple-800' },
+            DIAGNOSTIC_FEE_PENDING: { label: 'Diagnostic Fee Due', bg: 'bg-orange-100', text: 'text-orange-800' },
             REPAIR_IN_PROGRESS: { label: 'Repairing', bg: 'bg-cyan-100', text: 'text-cyan-800' },
             WAITING_FOR_PAYMENT: { label: 'Waiting for Payment', bg: 'bg-orange-100', text: 'text-orange-800' },
             IN_PROGRESS: { label: 'In Progress', bg: 'bg-cyan-100', text: 'text-cyan-800' },
@@ -359,11 +404,18 @@ export default function ManageRepairOrder() {
     if (!order) return null;
 
     const normalizedStatus = String(order.status || '').toUpperCase();
+    const isTravelFeePending =
+        normalizedStatus === 'TRAVEL_FEE_PENDING' ||
+        (Boolean(order.charges?.travel?.applicable) && order.charges?.travel?.paymentStatus !== 'PAID');
+    const isDiagnosticFeePending = normalizedStatus === 'DIAGNOSTIC_FEE_PENDING';
+
     const isEstimateSentOrLater =
+        isTravelFeePending ||
         Boolean(order.isAmountRevised) ||
         order.repairEstimate?.status === 'PENDING' ||
         [
             'ESTIMATE_PENDING_APPROVAL',
+            'DIAGNOSTIC_FEE_PENDING',
             'REPAIR_IN_PROGRESS',
             'WAITING_FOR_PAYMENT',
             'COMPLETED',
@@ -372,6 +424,8 @@ export default function ManageRepairOrder() {
         ].includes(normalizedStatus);
 
     const isRepairCompleted =
+        isTravelFeePending ||
+        isDiagnosticFeePending ||
         Boolean(order.completionDetails?.completedAt) ||
         ['WAITING_FOR_PAYMENT', 'COMPLETED', 'CLOSED_WITHOUT_REPAIR', 'CANCELLED'].includes(normalizedStatus);
 
@@ -570,6 +624,73 @@ export default function ManageRepairOrder() {
                     )}
                 </div>
             </div>
+
+            {/* Travel Fee & Diagnostic Fee Lifecycle Banners */}
+            {isTravelFeePending && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <AlertCircle size={20} className="text-amber-600 shrink-0" />
+                        <div>
+                            <p className="text-sm font-extrabold text-amber-900">
+                                Awaiting Customer Onsite Travel Fee Payment
+                            </p>
+                            <p className="text-xs text-amber-800">
+                                Diagnosis and updated billing unlock automatically once the customer pays the ₹{(order.charges?.travel?.amount ?? 0).toLocaleString()} onsite travel fee.
+                            </p>
+                        </div>
+                    </div>
+                    <span className="text-sm font-black text-amber-900 shrink-0">
+                        ₹{(order.charges?.travel?.amount ?? 0).toLocaleString()} Due
+                    </span>
+                </div>
+            )}
+
+            {order.charges?.travel?.applicable && order.charges.travel.paymentStatus === 'PAID' && (
+                <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-blue-900 font-semibold">
+                        <CheckCircle2 size={16} className="text-blue-600" />
+                        <span>Onsite Travel Fee Paid by Customer: ₹{order.charges.travel.amount.toLocaleString()}</span>
+                    </div>
+                    <span className="text-blue-700 font-medium">
+                        Settled to your provider wallet (subject to category commission)
+                    </span>
+                </div>
+            )}
+
+            {isDiagnosticFeePending && (
+                <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <AlertCircle size={20} className="text-orange-600 shrink-0" />
+                        <div>
+                            <p className="text-sm font-extrabold text-orange-950">
+                                Estimate Declined — Diagnostic Fee Payment Pending
+                            </p>
+                            <p className="text-xs text-orange-800">
+                                Customer declined the repair estimate. Once they pay the snapshotted diagnostic fee of ₹{(order.charges?.diagnostic?.fee ?? 0).toLocaleString()}, your net earnings will be credited and the order will close.
+                            </p>
+                        </div>
+                    </div>
+                    <span className="text-sm font-black text-orange-900 shrink-0">
+                        ₹{(order.charges?.diagnostic?.fee ?? 0).toLocaleString()} Pending
+                    </span>
+                </div>
+            )}
+
+            {normalizedStatus === 'CLOSED_WITHOUT_REPAIR' && (
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2.5 text-slate-800">
+                        <CheckCircle2 size={18} className="text-slate-600 shrink-0" />
+                        <div>
+                            <span className="font-bold block text-sm">Order Closed Without Repair</span>
+                            <span className="text-slate-600">
+                                {order.charges?.diagnostic?.performed && (order.charges?.diagnostic?.fee ?? 0) > 0
+                                    ? `Diagnostic fee of ₹${order.charges.diagnostic.fee.toLocaleString()} paid & settled.`
+                                    : 'Inspection only — no diagnostic fee was charged.'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Payment Received Highlight Banner */}
             {isOrderPaid && (
@@ -801,6 +922,111 @@ export default function ManageRepairOrder() {
                                 Labour, repair, and diagnostic charges
                             </span>
                         </div>
+                    </div>
+
+                    {/* Diagnostic Work Assessment (Inspection Only vs Diagnosis Performed) */}
+                    <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span className="text-xs font-extrabold text-gray-900 block">
+                                    Diagnostic Work Assessment
+                                </span>
+                                <span className="text-[11px] text-gray-600">
+                                    Specify whether detailed diagnostic troubleshooting was performed. This fee is snapshotted and applies only if the customer declines the repair estimate.
+                                </span>
+                            </div>
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-800">
+                                Default Configured: ₹{(
+                                    order.charges?.diagnostic?.configuredFeeSnapshot ??
+                                    (typeof order.providerId === 'object' && order.providerId?.defaultDiagnosticFee !== undefined
+                                        ? Number(order.providerId.defaultDiagnosticFee)
+                                        : Number(providerState?.defaultDiagnosticFee ?? 0))
+                                ).toLocaleString()}
+                            </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button
+                                type="button"
+                                disabled={isEstimateSentOrLater}
+                                onClick={() => setDiagnosticPerformed(false)}
+                                className={`text-left p-3 rounded-xl border transition-all ${
+                                    !diagnosticPerformed
+                                        ? 'bg-white border-blue-600 ring-2 ring-blue-100 shadow-2xs'
+                                        : 'bg-white/70 border-gray-200 hover:bg-white'
+                                } ${isEstimateSentOrLater ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-bold text-gray-900">Option 1: Inspection Only</span>
+                                    <span className="text-xs font-extrabold text-emerald-700">₹0 Fee</span>
+                                </div>
+                                <p className="text-[11px] text-gray-500 mt-1">
+                                    Visual check or issue resolved during basic inspection. No detailed troubleshooting performed.
+                                </p>
+                            </button>
+
+                            <button
+                                type="button"
+                                disabled={isEstimateSentOrLater}
+                                onClick={() => {
+                                    setDiagnosticPerformed(true);
+                                    if (!diagnosticFee) {
+                                        const fallbackDefault =
+                                            typeof order.providerId === 'object' && order.providerId?.defaultDiagnosticFee !== undefined
+                                                ? Number(order.providerId.defaultDiagnosticFee)
+                                                : Number(providerState?.defaultDiagnosticFee ?? 0);
+                                        setDiagnosticFee(fallbackDefault);
+                                    }
+                                }}
+                                className={`text-left p-3 rounded-xl border transition-all ${
+                                    diagnosticPerformed
+                                        ? 'bg-white border-blue-600 ring-2 ring-blue-100 shadow-2xs'
+                                        : 'bg-white/70 border-gray-200 hover:bg-white'
+                                } ${isEstimateSentOrLater ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-bold text-gray-900">Option 2: Diagnosis Performed</span>
+                                    <span className="text-xs font-extrabold text-blue-700">
+                                        ₹{Number(diagnosticFee || 0).toLocaleString()}
+                                    </span>
+                                </div>
+                                <p className="text-[11px] text-gray-500 mt-1">
+                                    Detailed troubleshooting, testing, or fault isolation was performed. Requires work description.
+                                </p>
+                            </button>
+                        </div>
+
+                        {diagnosticPerformed && (
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                                <div>
+                                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                                        Applicable Diagnostic Fee (₹)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        value={diagnosticFee}
+                                        onChange={(e) => setDiagnosticFee(Number(e.target.value))}
+                                        disabled={isEstimateSentOrLater}
+                                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-900 outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 disabled:cursor-not-allowed"
+                                    />
+                                </div>
+                                <div className="md:col-span-2">
+                                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                                        Diagnostic Work Performed Description *
+                                    </label>
+                                    <textarea
+                                        rows={2}
+                                        value={diagnosticWorkDescription}
+                                        onChange={(e) => setDiagnosticWorkDescription(e.target.value)}
+                                        disabled={isEstimateSentOrLater}
+                                        placeholder="Describe testing, voltage/board checks, or fault isolation performed..."
+                                        className="w-full bg-white border border-gray-200 rounded-xl p-2.5 text-xs outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60 disabled:cursor-not-allowed"
+                                    />
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">

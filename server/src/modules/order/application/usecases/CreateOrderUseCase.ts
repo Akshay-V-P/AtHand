@@ -2,6 +2,7 @@ import { IOrder, WorkStage } from "../../domain/entities/OrderEntity";
 import { OrderRepository } from "../../infrastructure/database/repositories/OrderRepository";
 import { IQuoteRepository } from "../../../quote/domain/interfaces/IQuoteRepository";
 import { IServiceRequestRepository } from "../../../service-request/domain/repositories/IServiceRequestRepository";
+import { IProviderRepository } from "../../../provider/domain/repositories/IProviderRepository";
 import { QuoteStatus } from "../../../quote/domain/enums/QuoteStatus";
 import { ServiceRequestStatus } from "../../../service-request/domain/enums/ServiceRequestStatus";
 import { OrderStatus } from "../../domain/enums/OrderStatus";
@@ -19,7 +20,8 @@ export class CreateOrderUseCase {
         private orderRepository: OrderRepository,
         private quoteRepository: IQuoteRepository,
         private serviceRequestRepository: IServiceRequestRepository,
-        private readonly eventBus?: IEventBus
+        private readonly eventBus?: IEventBus,
+        private readonly providerRepository?: IProviderRepository
     ) { }
 
     async execute(data: {
@@ -51,6 +53,41 @@ export class CreateOrderUseCase {
         }
 
        
+        const mode = (serviceRequest as any).serviceMode ||
+            ((quote as any).serviceMode) ||
+            (serviceRequest.onSite ? ServiceMode.ONSITE : ServiceMode.WORKSHOP);
+
+        const rawProviderId = (quote.providerId as any)?._id?.toString() || quote.providerId.toString();
+        let travelApplicable = false;
+        let snapshottedTravelFee = 0;
+
+        if (mode === ServiceMode.ONSITE) {
+            travelApplicable = true;
+            if (this.providerRepository) {
+                const provider =
+                    (await this.providerRepository.findById(rawProviderId)) ||
+                    (await this.providerRepository.findByUserId(rawProviderId));
+                if (!provider) {
+                    throw new AppError("Provider not found", HttpStatus.NOT_FOUND);
+                }
+                if (!provider.offersOnsite || !(provider.travelFee > 0)) {
+                    throw new AppError(
+                        "Provider has not configured a valid onsite travel fee for onsite bookings",
+                        HttpStatus.BAD_REQUEST
+                    );
+                }
+                snapshottedTravelFee = Math.round(provider.travelFee * 100) / 100;
+            } else if (typeof (quote.providerId as any)?.travelFee === "number") {
+                snapshottedTravelFee = Math.round((quote.providerId as any).travelFee * 100) / 100;
+            }
+        }
+
+        const requiresTravelPayment = travelApplicable && snapshottedTravelFee > 0;
+        const initialOrderStatus = requiresTravelPayment
+            ? OrderStatus.TRAVEL_FEE_PENDING
+            : OrderStatus.ACCEPTED;
+
+        // Mark quotes and service request only after validating provider onsite configuration
         const allQuotes = await this.quoteRepository.findByRequestId(quote.requestId);
         const updatePromises = allQuotes.map(q => {
             if (q.id === data.quoteId) {
@@ -61,12 +98,7 @@ export class CreateOrderUseCase {
         });
         await Promise.all(updatePromises);
 
-        
         await this.serviceRequestRepository.update(quote.requestId, { status: ServiceRequestStatus.QUOTE_ACCEPTED });
-
-        const mode = (serviceRequest as any).serviceMode ||
-            ((quote as any).serviceMode) ||
-            (serviceRequest.onSite ? ServiceMode.ONSITE : ServiceMode.WORKSHOP);
 
         const scheduledDate = data.appointmentDate || serviceRequest.preferredDate || new Date();
         const timeSlot = data.timeSlot || serviceRequest.preferredTimeSlot || "Morning (10:00 AM - 1:00 PM)";
@@ -78,13 +110,13 @@ export class CreateOrderUseCase {
             orderNumber,
             requestId: quote.requestId,
             quoteId: quote.id,
-            providerId: (quote.providerId as any)?._id?.toString() || quote.providerId.toString(),
+            providerId: rawProviderId,
             customerId: data.customerId,
             serviceMode: mode,
             initialQuoteAmount: quote.estimatedTotal,
             finalAmount: quote.estimatedTotal,
             isAmountRevised: false,
-            status: OrderStatus.ACCEPTED,
+            status: initialOrderStatus,
             workStage:WorkStage.IN_TRANSIT,
             repairEstimate: {
                 items: [
@@ -110,10 +142,22 @@ export class CreateOrderUseCase {
                 confirmedAt: new Date()
             },
             payment: {
-                diagnosisFee: (quote as any).diagnosisFee || 0,
+                diagnosisFee: 0,
                 totalAmount: quote.estimatedTotal,
                 status: 'PENDING',
                 paymentMethod: 'ONLINE'
+            },
+            charges: {
+                travel: {
+                    applicable: travelApplicable,
+                    amount: snapshottedTravelFee,
+                    paymentStatus: requiresTravelPayment ? 'PENDING' : 'NOT_REQUIRED',
+                },
+                diagnostic: {
+                    performed: false,
+                    fee: 0,
+                    status: 'NOT_REQUIRED',
+                }
             }
         });
 
@@ -124,10 +168,12 @@ export class CreateOrderUseCase {
                 {
                     userId: providerUserId,
                     recipientRole: UserRole.PROVIDER,
-                    status: "Quote accepted",
+                    status: requiresTravelPayment ? "Travel fee pending" : "Quote accepted",
                     orderNumber: newOrder.orderNumber,
-                    title: "New order assigned",
-                    message: `Your quote for order #${newOrder.orderNumber} was accepted by the customer.`,
+                    title: requiresTravelPayment ? "Onsite booking awaiting travel fee" : "New order assigned",
+                    message: requiresTravelPayment
+                        ? `Customer accepted your quote for order #${newOrder.orderNumber}. Onsite visit will confirm once the ₹${snapshottedTravelFee} travel fee is paid.`
+                        : `Your quote for order #${newOrder.orderNumber} was accepted by the customer.`,
                     data: { orderId: newOrder.id, orderNumber: newOrder.orderNumber },
                 }
             );

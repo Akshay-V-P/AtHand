@@ -21,6 +21,9 @@ interface ProviderState {
     about?: string | null;
     availability?: IProviderAvailability | null;
     avgResponseTime?: string | null;
+    offersOnsite?: boolean;
+    travelFee?: number;
+    defaultDiagnosticFee?: number;
     documents?: string[];
     isLoading: boolean;
 }
@@ -42,6 +45,9 @@ const initialState: ProviderState = {
     about: null,
     availability: null,
     avgResponseTime: null,
+    offersOnsite: false,
+    travelFee: 0,
+    defaultDiagnosticFee: 0,
     isLoading: true,
 };
 
@@ -65,6 +71,9 @@ const providerSlice = createSlice({
             state.about = action.payload.about ?? null;
             state.availability = action.payload.availability ?? null;
             state.avgResponseTime = action.payload.avgResponseTime ?? null;
+            state.offersOnsite = Boolean(action.payload.offersOnsite);
+            state.travelFee = action.payload.travelFee ?? 0;
+            state.defaultDiagnosticFee = action.payload.defaultDiagnosticFee ?? 0;
             state.id = action.payload.id;
             state.documents = action.payload.documents;
         },
@@ -87,6 +96,9 @@ const providerSlice = createSlice({
             state.about = null;
             state.availability = null;
             state.avgResponseTime = null;
+            state.offersOnsite = false;
+            state.travelFee = 0;
+            state.defaultDiagnosticFee = 0;
             state.isLoading = false;
             state.id = null;
             state.documents = [];

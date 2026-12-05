@@ -302,6 +302,24 @@ export default function ProviderProfilePage() {
                                     {provider.completedJobs > 0 ? '+' : ''}
                                 </p>
                             </div>
+
+                            {provider.offersOnsite && (provider.travelFee ?? 0) > 0 && (
+                                <div>
+                                    <p className="text-[11px] font-medium text-gray-400">Onsite Travel Fee</p>
+                                    <p className="text-sm font-semibold text-blue-700 mt-0.5">
+                                        ₹{Number(provider.travelFee).toLocaleString('en-IN')}
+                                    </p>
+                                </div>
+                            )}
+
+                            {(provider.defaultDiagnosticFee ?? 0) > 0 && (
+                                <div>
+                                    <p className="text-[11px] font-medium text-gray-400">Diagnostic Fee (if declined)</p>
+                                    <p className="text-sm font-semibold text-gray-900 mt-0.5">
+                                        ₹{Number(provider.defaultDiagnosticFee).toLocaleString('en-IN')}
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

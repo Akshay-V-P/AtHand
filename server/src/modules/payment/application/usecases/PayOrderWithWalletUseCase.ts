@@ -11,7 +11,9 @@ import { IServiceRequestRepository } from "../../../service-request/domain/repos
 import { IProviderRepository } from "../../../provider/domain/repositories/IProviderRepository";
 import { IQuoteRepository } from "../../../quote/domain/interfaces/IQuoteRepository";
 import { OrderCommissionResolver } from "../../domain/services/OrderCommissionResolver";
-import { PaymentBreakdown } from "../../domain/services/CommissionCalculator";
+import { CommissionCalculator, PaymentBreakdown } from "../../domain/services/CommissionCalculator";
+import { OrderStatus } from "../../../order/domain/enums/OrderStatus";
+import { ServiceMode } from "../../../../shared/enums/ServiceMode";
 import { WalletStatus, WalletType } from "../../../wallet/domain/entities/Wallet";
 import {
     WalletTransactionCategory,
@@ -26,6 +28,7 @@ import { UnauthorizedError } from "../../../../shared/errors/UnauthorizedError";
 export interface PayOrderWithWalletInput {
     orderId: string;
     userId: string;
+    purpose?: PaymentPurpose;
 }
 
 export interface PayOrderWithWalletResult {
@@ -73,23 +76,93 @@ export class PayOrderWithWalletUseCase {
             throw new UnauthorizedError("Unauthorized: You do not own this order");
         }
 
-        if (order.payment?.status === "PAID") {
-            throw new BadRequestError("Order has already been paid");
-        }
+        const chargePurpose: "ORDER_PAYMENT" | "TRAVEL_FEE" | "DIAGNOSTIC_FEE" =
+            input.purpose === PaymentPurpose.TRAVEL_FEE || input.purpose === PaymentPurpose.DIAGNOSTIC_FEE
+                ? input.purpose
+                : PaymentPurpose.ORDER_PAYMENT;
 
-        let totalToPay = order.finalAmount || order.initialQuoteAmount;
+        let totalToPay = 0;
         let breakdown: PaymentBreakdown | undefined;
 
-        if (this.categoryRepository && this.serviceRequestRepository && this.providerRepository) {
-            const resolved = await OrderCommissionResolver.resolve(
-                order,
-                this.categoryRepository,
-                this.serviceRequestRepository,
-                this.providerRepository,
-                this.quoteRepository
-            );
-            breakdown = resolved.breakdown;
-            totalToPay = breakdown.totalAmount;
+        if (chargePurpose === PaymentPurpose.TRAVEL_FEE) {
+            if (order.serviceMode !== ServiceMode.ONSITE || !order.charges?.travel?.applicable) {
+                throw new BadRequestError("Travel fee is only applicable to onsite orders");
+            }
+            if (order.charges.travel.paymentStatus === "PAID") {
+                throw new BadRequestError("Onsite travel fee has already been paid");
+            }
+            if (order.status !== OrderStatus.TRAVEL_FEE_PENDING) {
+                throw new BadRequestError(`Order is not awaiting travel fee payment (Current status: ${order.status})`);
+            }
+            totalToPay = Number(order.charges.travel.amount || 0);
+            if (this.categoryRepository && this.serviceRequestRepository && this.providerRepository) {
+                const resolved = await OrderCommissionResolver.resolveForFee(
+                    order,
+                    totalToPay,
+                    this.categoryRepository,
+                    this.serviceRequestRepository,
+                    this.providerRepository
+                );
+                breakdown = resolved.breakdown;
+            } else if (totalToPay > 0) {
+                breakdown = CommissionCalculator.calculate({
+                    partsAmount: 0,
+                    labourAmount: totalToPay,
+                    categoryCommissionPercentage: 10,
+                });
+            }
+        } else if (chargePurpose === PaymentPurpose.DIAGNOSTIC_FEE) {
+            if (order.status !== OrderStatus.DIAGNOSTIC_FEE_PENDING) {
+                throw new BadRequestError(`Order is not awaiting diagnostic fee payment (Current status: ${order.status})`);
+            }
+            if (!order.charges?.diagnostic?.performed || !(order.charges.diagnostic.fee > 0)) {
+                throw new BadRequestError("No diagnostic fee is applicable to this order");
+            }
+            if (order.charges.diagnostic.status === "PAID") {
+                throw new BadRequestError("Diagnostic fee has already been paid");
+            }
+            totalToPay = Number(order.charges.diagnostic.fee || 0);
+            if (this.categoryRepository && this.serviceRequestRepository && this.providerRepository) {
+                const resolved = await OrderCommissionResolver.resolveForFee(
+                    order,
+                    totalToPay,
+                    this.categoryRepository,
+                    this.serviceRequestRepository,
+                    this.providerRepository
+                );
+                breakdown = resolved.breakdown;
+            } else if (totalToPay > 0) {
+                breakdown = CommissionCalculator.calculate({
+                    partsAmount: 0,
+                    labourAmount: totalToPay,
+                    categoryCommissionPercentage: 10,
+                });
+            }
+        } else {
+            if (
+                order.status === OrderStatus.TRAVEL_FEE_PENDING ||
+                order.status === OrderStatus.DIAGNOSTIC_FEE_PENDING ||
+                order.status === OrderStatus.CLOSED_WITHOUT_REPAIR ||
+                order.status === OrderStatus.CANCELLED
+            ) {
+                throw new BadRequestError(`Order is not eligible for repair payment (Current status: ${order.status})`);
+            }
+            if (order.payment?.status === "PAID") {
+                throw new BadRequestError("Order has already been paid");
+            }
+
+            totalToPay = order.finalAmount || order.initialQuoteAmount;
+            if (this.categoryRepository && this.serviceRequestRepository && this.providerRepository) {
+                const resolved = await OrderCommissionResolver.resolve(
+                    order,
+                    this.categoryRepository,
+                    this.serviceRequestRepository,
+                    this.providerRepository,
+                    this.quoteRepository
+                );
+                breakdown = resolved.breakdown;
+                totalToPay = breakdown.totalAmount;
+            }
         }
 
         if (!totalToPay || totalToPay <= 0) {
@@ -127,6 +200,13 @@ export class PayOrderWithWalletUseCase {
             throw new BadRequestError("Failed to update wallet balance");
         }
 
+        const txDescription =
+            chargePurpose === PaymentPurpose.TRAVEL_FEE
+                ? `Onsite travel fee payment for Order #${order.orderNumber || order.id} using AtHand Wallet`
+                : chargePurpose === PaymentPurpose.DIAGNOSTIC_FEE
+                ? `Diagnostic fee payment for Order #${order.orderNumber || order.id} using AtHand Wallet`
+                : `Payment for Order #${order.orderNumber || order.id} using AtHand Wallet`;
+
         await this.walletTransactionRepository.create({
             walletId: customerWallet.id,
             type: WalletTransactionType.DEBIT,
@@ -136,7 +216,7 @@ export class PayOrderWithWalletUseCase {
             status: WalletTransactionStatus.COMPLETED,
             referenceType: WalletTransactionReferenceType.ORDER,
             referenceId: order.id || input.orderId,
-            description: `Payment for Order #${order.orderNumber || order.id} using AtHand Wallet`,
+            description: txDescription,
         });
 
         // 4. Create Payment record for audit
@@ -144,13 +224,14 @@ export class PayOrderWithWalletUseCase {
             userId: input.userId,
             amount: totalToPay,
             currency: "INR",
-            purpose: PaymentPurpose.ORDER_PAYMENT,
+            purpose: chargePurpose as PaymentPurpose,
             referenceId: input.orderId,
             gateway: "WALLET",
             status: PaymentStatus.COMPLETED,
             metadata: {
                 paidVia: "CUSTOMER_WALLET",
                 walletId: customerWallet.id,
+                chargeType: chargePurpose,
                 paidAt: new Date(),
             },
             breakdown,
@@ -161,13 +242,16 @@ export class PayOrderWithWalletUseCase {
             orderId: input.orderId,
             paymentId: payment.id,
             paymentMethod: "WALLET",
+            chargeType: chargePurpose,
         });
 
-        // 6. Complete Order & Service Request
+        // 6. Complete Order / Charge Fulfillment
         await this.processOrderPaymentUseCase.execute({
             orderId: input.orderId,
             customerId: input.userId,
             paymentMethod: "WALLET",
+            chargeType: chargePurpose,
+            paymentReference: payment.id,
         });
 
         return {

@@ -53,6 +53,15 @@ export class CreateServiceRequestUseCase {
         const serviceMode = dto.serviceMode || (dto.onSite === false ? "WORKSHOP" : "ONSITE");
         const onSite = dto.onSite ?? serviceMode === "ONSITE";
 
+        if (dto.providerId && serviceMode === "ONSITE") {
+            const provider = await this.providerRepository.findById(dto.providerId);
+            if (provider && (!provider.offersOnsite || !(provider.travelFee > 0))) {
+                throw new BadRequestError(
+                    "Selected provider does not currently offer onsite services. Please choose Drop-off or Pick & Drop."
+                );
+            }
+        }
+
         const requestCountPerWeek = await this.serviceRequestRepository
 
         const serviceRequest = new ServiceRequest(

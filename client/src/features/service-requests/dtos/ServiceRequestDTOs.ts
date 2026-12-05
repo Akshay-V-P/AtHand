@@ -32,6 +32,9 @@ export interface TargetProviderSummary {
     location?: any;
     averageRating?: number;
     totalReviews?: number;
+    offersOnsite?: boolean;
+    travelFee?: number;
+    defaultDiagnosticFee?: number;
 }
 
 export interface TargetServiceSummary {

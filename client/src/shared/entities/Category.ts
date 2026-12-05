@@ -8,4 +8,8 @@ export interface Category{
     icon?: string;
     status: CategoryStatus;
     id: string;
+    minTravelFee?: number;
+    maxTravelFee?: number;
+    minDiagnosticFee?: number;
+    maxDiagnosticFee?: number;
 }

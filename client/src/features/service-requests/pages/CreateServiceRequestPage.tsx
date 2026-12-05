@@ -121,11 +121,14 @@ const CreateServiceRequestPage = () => {
                     if (matched) {
                         setSelectedProviderServiceId(matched.id);
                         setCategoryId(matched.categoryId || provider.serviceCategory || '');
-                        setServiceMode(matched.onSite ? 'ONSITE' : 'WORKSHOP');
+                        setServiceMode(matched.onSite && provider.offersOnsite ? 'ONSITE' : 'WORKSHOP');
                     } else {
                         setSelectedProviderServiceId('');
                         if (provider.serviceCategory) {
                             setCategoryId(provider.serviceCategory);
+                        }
+                        if (!provider.offersOnsite) {
+                            setServiceMode('WORKSHOP');
                         }
                     }
                 })
@@ -576,12 +579,13 @@ const CreateServiceRequestPage = () => {
                                     <div className="grid grid-cols-3 gap-1.5 p-1 bg-white/70 rounded-xl border border-gray-200/60">
                                         <button
                                             type="button"
+                                            disabled={Boolean(directProviderId && targetProvider && !targetProvider.offersOnsite)}
                                             onClick={() => setServiceMode('ONSITE')}
-                                            className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
+                                            className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all text-center ${
                                                 serviceMode === 'ONSITE'
                                                     ? 'bg-blue-600 text-white shadow-xs'
                                                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100/60'
-                                            }`}
+                                            } ${directProviderId && targetProvider && !targetProvider.offersOnsite ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
                                         >
                                             Onsite
                                         </button>
@@ -661,6 +665,35 @@ const CreateServiceRequestPage = () => {
                                 )}
                             </div>
                         </div>
+
+                        {/* Direct Provider Onsite Travel Fee Disclosure */}
+                        {directProviderId && targetProvider && serviceMode === 'ONSITE' && targetProvider.offersOnsite && (targetProvider.travelFee ?? 0) > 0 && (
+                            <div className="bg-blue-50/90 border border-blue-200 rounded-2xl p-4 space-y-2 text-xs text-blue-950">
+                                <div className="flex items-center justify-between font-bold">
+                                    <span>Onsite Visit Charges Disclosure</span>
+                                    <span className="text-blue-700 text-sm">₹{Number(targetProvider.travelFee).toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="flex justify-between text-blue-800">
+                                    <span>Provider Onsite Travel Fee (collected upon booking confirmation):</span>
+                                    <span className="font-semibold">₹{Number(targetProvider.travelFee).toLocaleString('en-IN')}</span>
+                                </div>
+                                {(targetProvider.defaultDiagnosticFee ?? 0) > 0 && (
+                                    <div className="flex justify-between text-blue-800">
+                                        <span>Default Diagnostic Fee (only if diagnosis performed &amp; repair declined):</span>
+                                        <span className="font-semibold">₹{Number(targetProvider.defaultDiagnosticFee).toLocaleString('en-IN')}</span>
+                                    </div>
+                                )}
+                                <p className="text-[11px] text-blue-700 pt-1 border-t border-blue-200/70">
+                                    You will review the provider&apos;s quote and pay the travel fee only when confirming the onsite booking.
+                                </p>
+                            </div>
+                        )}
+
+                        {directProviderId && targetProvider && !targetProvider.offersOnsite && (
+                            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900">
+                                <strong>{targetProvider.businessName}</strong> currently accepts Drop-off and Pick &amp; Drop requests only (onsite visits are disabled).
+                            </div>
+                        )}
 
                         {/* Action Buttons at bottom right */}
                         <div className="flex items-center justify-end gap-3 mt-auto pt-2">

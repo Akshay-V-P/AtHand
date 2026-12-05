@@ -22,6 +22,10 @@ interface Category {
   slug: string;
   commissionPercentage: number;
   status: "ACTIVE" | "BLOCKED";
+  minTravelFee?: number;
+  maxTravelFee?: number;
+  minDiagnosticFee?: number;
+  maxDiagnosticFee?: number;
 }
 
 interface ResponseData {

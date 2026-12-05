@@ -31,6 +31,8 @@ export class ProcessTroubleshootingMessageUsecase {
             sessionId: dto.sessionId,
         });
         const assistantTimestamp = new Date();
+        console.log("AI RESULT:", JSON.stringify(result, null, 2));
+        console.log("ASSISTANT RESPONSE:", JSON.stringify(result.assistantResponse));
 
         await this.conversationRepository.appendTurn({
             userId: dto.userId,

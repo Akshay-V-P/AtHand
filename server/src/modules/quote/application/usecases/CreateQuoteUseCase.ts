@@ -36,16 +36,29 @@ export class CreateQuoteUseCase implements IUsecase<CreateQuoteDto, Quote> {
             throw new BadRequestError("This service request is no longer accepting quotes");
         }
 
+        const isOnsiteRequest =
+            serviceRequest.serviceMode === "ONSITE" ||
+            (!serviceRequest.serviceMode && serviceRequest.onSite === true);
+
+        const provider =
+            (await this.providerRepository.findById(dto.providerId)) ||
+            (await this.providerRepository.findByUserId(dto.providerId));
+
+        if (!provider) {
+            throw new NotFoundError("Provider profile not found");
+        }
+
+        if (isOnsiteRequest && (!provider.offersOnsite || !(provider.travelFee > 0))) {
+            throw new BadRequestError(
+                "Please enable onsite services and configure a valid onsite travel fee in Provider Account settings before quoting on onsite requests."
+            );
+        }
+
         if (serviceRequest.providerId) {
             const targetProviderId = serviceRequest.providerId.toString();
-            let isTargetProvider = targetProviderId === dto.providerId.toString();
-
-            if (!isTargetProvider) {
-                const providerByUser = await this.providerRepository.findByUserId(dto.providerId);
-                isTargetProvider = Boolean(
-                    providerByUser?.id && providerByUser.id.toString() === targetProviderId
-                );
-            }
+            const isTargetProvider =
+                targetProviderId === dto.providerId.toString() ||
+                Boolean(provider.id && provider.id.toString() === targetProviderId);
 
             if (!isTargetProvider) {
                 throw new UnauthorizedError("This service request was sent exclusively to another provider");

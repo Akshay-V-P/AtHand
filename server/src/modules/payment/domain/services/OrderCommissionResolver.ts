@@ -16,6 +16,69 @@ export interface ResolvedOrderCommission {
 }
 
 export class OrderCommissionResolver {
+    public static async resolveForFee(
+        order: IOrder,
+        feeAmount: number,
+        categoryRepository: ICategoryRepository,
+        serviceRequestRepository: IServiceRequestRepository,
+        providerRepository: IProviderRepository
+    ): Promise<ResolvedOrderCommission> {
+        const providerId = (order.providerId as any)?._id?.toString() || order.providerId?.toString();
+        if (!providerId) {
+            throw new BadRequestError("Order is missing provider reference");
+        }
+
+        const provider = await providerRepository.findById(providerId);
+        if (!provider) {
+            throw new NotFoundError("Provider not found");
+        }
+
+        const providerUserId = provider.userId?.toString();
+        if (!providerUserId) {
+            throw new NotFoundError("Provider user account not found");
+        }
+
+        let categoryId: string | undefined;
+        let categoryName = "Service";
+        let commissionPercentage = 10;
+
+        const requestId = (order.requestId as any)?._id?.toString() || order.requestId?.toString();
+        if (requestId) {
+            const serviceRequest = await serviceRequestRepository.findById(requestId);
+            if (serviceRequest?.categoryId) {
+                categoryId = (serviceRequest.categoryId as any)?._id?.toString() || serviceRequest.categoryId.toString();
+            }
+        }
+
+        if (!categoryId && provider.serviceCategory) {
+            categoryId = (provider.serviceCategory as any)?._id?.toString() || provider.serviceCategory.toString();
+        }
+
+        if (categoryId) {
+            const category = await categoryRepository.findById(categoryId);
+            if (category) {
+                categoryName = category.name;
+                if (typeof category.commissionPercentage === "number" && category.commissionPercentage >= 0) {
+                    commissionPercentage = category.commissionPercentage;
+                }
+            }
+        }
+
+        const breakdown = CommissionCalculator.calculate({
+            partsAmount: 0,
+            labourAmount: feeAmount,
+            categoryCommissionPercentage: commissionPercentage,
+        });
+
+        return {
+            breakdown,
+            categoryId: categoryId || providerId,
+            categoryName,
+            providerId,
+            providerUserId,
+        };
+    }
+
     public static async resolve(
         order: IOrder,
         categoryRepository: ICategoryRepository,

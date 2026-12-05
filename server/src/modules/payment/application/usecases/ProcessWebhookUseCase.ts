@@ -118,17 +118,25 @@ export class ProcessWebhookUseCase {
 
         
         try {
-            if (payment.purpose === PaymentPurpose.ORDER_PAYMENT) {
+            if (
+                payment.purpose === PaymentPurpose.ORDER_PAYMENT ||
+                payment.purpose === PaymentPurpose.TRAVEL_FEE ||
+                payment.purpose === PaymentPurpose.DIAGNOSTIC_FEE
+            ) {
                 const methodStr = `RAZORPAY_${paymentEntity?.method?.toUpperCase() || "ONLINE"}`;
+                const chargeType = payment.purpose as "ORDER_PAYMENT" | "TRAVEL_FEE" | "DIAGNOSTIC_FEE";
                 await this.distributeOrderPaymentUseCase.execute({
                     orderId: payment.referenceId,
                     paymentId: payment.id,
                     paymentMethod: methodStr,
+                    chargeType,
                 });
                 await this.processOrderPaymentUseCase.execute({
                     orderId: payment.referenceId,
                     customerId: payment.userId,
                     paymentMethod: methodStr,
+                    chargeType,
+                    paymentReference: razorpayPaymentId || payment.id,
                 });
             } else if (payment.purpose === PaymentPurpose.WALLET_TOPUP) {
                 await this.createWalletTransactionUseCase.execute({

@@ -7,7 +7,7 @@ import {
     TopProvidersFilter,
     TopProvidersSortBy,
 } from "../../../domain/interfaces/ICommissionLedgerRepository";
-import { PlatformCommissionLedger } from "../../../domain/entities/PlatformCommissionLedger";
+import { CommissionChargeType, PlatformCommissionLedger } from "../../../domain/entities/PlatformCommissionLedger";
 import { PlatformCommissionLedgerModel } from "../models/PlatformCommissionLedgerModel";
 
 const SORT_FIELD_MAP: Record<TopProvidersSortBy, Record<string, 1 | -1>> = {
@@ -25,6 +25,7 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
         return {
             id: doc._id.toString(),
             orderId: doc.orderId?.toString() || doc.orderId,
+            chargeType: doc.chargeType || "ORDER_PAYMENT",
             paymentId: doc.paymentId?.toString() || doc.paymentId,
             providerId: doc.providerId?.toString() || doc.providerId,
             providerUserId: doc.providerUserId?.toString() || doc.providerUserId,
@@ -51,9 +52,30 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
     }
 
     async create(data: Omit<PlatformCommissionLedger, "id">): Promise<PlatformCommissionLedger> {
-        const doc = new PlatformCommissionLedgerModel(data);
-        const saved = await doc.save();
-        return this.mapToEntity(saved);
+        const doc = new PlatformCommissionLedgerModel({
+            ...data,
+            chargeType: data.chargeType || "ORDER_PAYMENT",
+        });
+        try {
+            const saved = await doc.save();
+            return this.mapToEntity(saved);
+        } catch (err: any) {
+            // Migrate legacy single-field unique index `orderId_1` if present in existing MongoDB collections
+            if (err?.code === 11000 && String(err?.message || "").includes("orderId_1")) {
+                try {
+                    await PlatformCommissionLedgerModel.collection.dropIndex("orderId_1");
+                    const retryDoc = new PlatformCommissionLedgerModel({
+                        ...data,
+                        chargeType: data.chargeType || "ORDER_PAYMENT",
+                    });
+                    const saved = await retryDoc.save();
+                    return this.mapToEntity(saved);
+                } catch {
+                    throw err;
+                }
+            }
+            throw err;
+        }
     }
 
     async findById(id: string): Promise<PlatformCommissionLedger | null> {
@@ -63,6 +85,18 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
 
     async findByOrderId(orderId: string): Promise<PlatformCommissionLedger | null> {
         const doc = await PlatformCommissionLedgerModel.findOne({ orderId }).exec();
+        return doc ? this.mapToEntity(doc) : null;
+    }
+
+    async findByOrderIdAndChargeType(
+        orderId: string,
+        chargeType: CommissionChargeType
+    ): Promise<PlatformCommissionLedger | null> {
+        const query: Record<string, any> =
+            chargeType === "ORDER_PAYMENT"
+                ? { orderId, $or: [{ chargeType: "ORDER_PAYMENT" }, { chargeType: { $exists: false } }] }
+                : { orderId, chargeType };
+        const doc = await PlatformCommissionLedgerModel.findOne(query).exec();
         return doc ? this.mapToEntity(doc) : null;
     }
 

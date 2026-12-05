@@ -49,10 +49,28 @@ export interface IOrderDocument extends Document {
         diagnosisFee?: number;
         repairFee?: number;
         totalAmount?: number;
-        status: 'PENDING' | 'PAID' | 'REFUNDED';
+        status: 'PENDING' | 'PAID' | 'REFUNDED' | 'FAILED' | 'UNPAID';
         paymentMethod?: string;
         paidAt?: Date;
         transactionReference?: string;
+    };
+    charges?: {
+        travel: {
+            applicable: boolean;
+            amount: number;
+            paymentStatus: 'NOT_REQUIRED' | 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+            paymentReference?: string;
+            paidAt?: Date;
+        };
+        diagnostic: {
+            performed: boolean;
+            fee: number;
+            configuredFeeSnapshot?: number;
+            status: 'NOT_REQUIRED' | 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+            description?: string;
+            paymentReference?: string;
+            paidAt?: Date;
+        };
     };
     review?: {
         rating: number;
@@ -135,10 +153,36 @@ const orderSchema = new Schema<IOrderDocument>({
         diagnosisFee: { type: Number, default: 0 },
         repairFee: { type: Number },
         totalAmount: { type: Number },
-        status: { type: String, enum: ['PENDING', 'PAID', 'REFUNDED'], default: 'PENDING' },
+        status: { type: String, enum: ['PENDING', 'PAID', 'REFUNDED', 'FAILED', 'UNPAID'], default: 'PENDING' },
         paymentMethod: { type: String, default: 'ONLINE' },
         paidAt: { type: Date },
         transactionReference: { type: String }
+    },
+    charges: {
+        travel: {
+            applicable: { type: Boolean, default: false },
+            amount: { type: Number, default: 0, min: 0 },
+            paymentStatus: {
+                type: String,
+                enum: ['NOT_REQUIRED', 'PENDING', 'PAID', 'FAILED', 'REFUNDED'],
+                default: 'NOT_REQUIRED'
+            },
+            paymentReference: { type: String },
+            paidAt: { type: Date }
+        },
+        diagnostic: {
+            performed: { type: Boolean, default: false },
+            fee: { type: Number, default: 0, min: 0 },
+            configuredFeeSnapshot: { type: Number, default: 0, min: 0 },
+            status: {
+                type: String,
+                enum: ['NOT_REQUIRED', 'PENDING', 'PAID', 'FAILED', 'REFUNDED'],
+                default: 'NOT_REQUIRED'
+            },
+            description: { type: String },
+            paymentReference: { type: String },
+            paidAt: { type: Date }
+        }
     },
     review: {
         rating: { type: Number, min: 1, max: 5 },

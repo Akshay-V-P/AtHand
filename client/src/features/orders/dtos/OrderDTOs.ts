@@ -1,10 +1,12 @@
 export type OrderStatus =
     | 'PENDING'
     | 'REQUESTED'
+    | 'TRAVEL_FEE_PENDING'
     | 'ACCEPTED'
     | 'SCHEDULED'
     | 'DIAGNOSIS_IN_PROGRESS'
     | 'ESTIMATE_PENDING_APPROVAL'
+    | 'DIAGNOSTIC_FEE_PENDING'
     | 'REPAIR_IN_PROGRESS'
     | 'WAITING_FOR_PAYMENT'
     | 'IN_PROGRESS'
@@ -86,6 +88,31 @@ export interface IPaymentDetails {
     transactionReference?: string;
 }
 
+export type ChargePaymentStatus = 'NOT_REQUIRED' | 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+
+export interface ITravelCharge {
+    applicable: boolean;
+    amount: number;
+    paymentStatus: ChargePaymentStatus;
+    paymentReference?: string;
+    paidAt?: string | Date;
+}
+
+export interface IDiagnosticCharge {
+    performed: boolean;
+    fee: number;
+    configuredFeeSnapshot?: number;
+    status: ChargePaymentStatus;
+    description?: string;
+    paymentReference?: string;
+    paidAt?: string | Date;
+}
+
+export interface IOrderCharges {
+    travel: ITravelCharge;
+    diagnostic: IDiagnosticCharge;
+}
+
 export interface IOrderReviewReply {
     message: string;
     repliedAt: string | Date;
@@ -163,6 +190,7 @@ export interface Order {
     repairEstimate?: IRepairEstimate;
     completionDetails?: ICompletionDetails;
     payment?: IPaymentDetails;
+    charges?: IOrderCharges;
     review?: IOrderReview;
     createdAt?: string;
     updatedAt?: string;
@@ -190,6 +218,9 @@ export interface SubmitRepairEstimateDTO {
     warranty?: string;
     notes?: string;
     updatedIssues?: string[];
+    diagnosticPerformed?: boolean;
+    diagnosticFee?: number;
+    diagnosticWorkDescription?: string;
 }
 
 export interface CustomerEstimateDecisionDTO {

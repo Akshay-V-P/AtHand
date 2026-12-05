@@ -1,0 +1,64 @@
+services:
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+    command: redis-server --save "" --appendonly no
+
+    expose:
+      - "6379"
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+
+  # Express backend
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    env_file:
+      - ./server/.env
+
+    environment:
+      PORT: 5000
+      REDIS_URL: redis://redis:6379
+      CLIENT_ORIGIN: http://localhost:5173
+
+    expose:
+      - "5000"
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    depends_on:
+      redis:
+        condition: service_healthy
+
+
+  # React frontend + Nginx
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5173}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
+        VITE_RAZORPAY_KEY_ID: ${VITE_RAZORPAY_KEY_ID}
+
+    restart: unless-stopped
+
+    ports:
+      - "5173:80"
+
+    depends_on:
+      - server

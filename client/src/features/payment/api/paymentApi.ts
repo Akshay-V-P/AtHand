@@ -26,10 +26,10 @@ export const paymentApi = {
             data
         ),
 
-    payWithWallet: (orderId: string) =>
+    payWithWallet: (orderId: string, purpose?: 'ORDER_PAYMENT' | 'TRAVEL_FEE' | 'DIAGNOSTIC_FEE') =>
         api.post<{ success: boolean; message: string; data: any }>(
             "/payment/wallet-pay",
-            { orderId }
+            purpose ? { orderId, purpose } : { orderId }
         ),
 
     getPaymentById: (paymentId: string) =>

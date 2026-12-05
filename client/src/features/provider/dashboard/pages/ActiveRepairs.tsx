@@ -58,10 +58,12 @@ export default function ActiveRepairs() {
     const getStatusBadge = (status: OrderStatus | string) => {
         const map: Record<string, { label: string; bg: string; text: string }> = {
             REQUESTED: { label: 'Requested', bg: 'bg-gray-100', text: 'text-gray-700' },
+            TRAVEL_FEE_PENDING: { label: 'Travel Fee Due', bg: 'bg-amber-100', text: 'text-amber-800' },
             ACCEPTED: { label: 'Accepted', bg: 'bg-blue-100', text: 'text-blue-800' },
             SCHEDULED: { label: 'Scheduled', bg: 'bg-blue-100', text: 'text-blue-800' },
             DIAGNOSIS_IN_PROGRESS: { label: 'Diagnosing', bg: 'bg-amber-100', text: 'text-amber-800' },
             ESTIMATE_PENDING_APPROVAL: { label: 'Estimate Sent', bg: 'bg-purple-100', text: 'text-purple-800' },
+            DIAGNOSTIC_FEE_PENDING: { label: 'Diagnostic Fee Due', bg: 'bg-orange-100', text: 'text-orange-800' },
             REPAIR_IN_PROGRESS: { label: 'Repairing', bg: 'bg-cyan-100', text: 'text-cyan-800' },
             WAITING_FOR_PAYMENT: { label: 'Waiting for Payment', bg: 'bg-orange-100', text: 'text-orange-800' },
             IN_PROGRESS: { label: 'In Progress', bg: 'bg-cyan-100', text: 'text-cyan-800' },

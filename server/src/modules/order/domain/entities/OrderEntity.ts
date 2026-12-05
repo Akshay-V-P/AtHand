@@ -57,6 +57,31 @@ export interface IPaymentDetails {
     transactionReference?: string;
 }
 
+export type ChargePaymentStatus = 'NOT_REQUIRED' | 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+
+export interface ITravelCharge {
+    applicable: boolean;
+    amount: number;
+    paymentStatus: ChargePaymentStatus;
+    paymentReference?: string;
+    paidAt?: Date;
+}
+
+export interface IDiagnosticCharge {
+    performed: boolean;
+    fee: number;
+    configuredFeeSnapshot?: number;
+    status: ChargePaymentStatus;
+    description?: string;
+    paymentReference?: string;
+    paidAt?: Date;
+}
+
+export interface IOrderCharges {
+    travel: ITravelCharge;
+    diagnostic: IDiagnosticCharge;
+}
+
 export interface IOrderReviewReply {
     message: string;
     repliedAt: Date;
@@ -99,6 +124,7 @@ export interface IOrder {
     repairEstimate?: IRepairEstimate;
     completionDetails?: ICompletionDetails;
     payment?: IPaymentDetails;
+    charges?: IOrderCharges;
     review?: IOrderReview;
     createdAt?: Date;
     updatedAt?: Date;

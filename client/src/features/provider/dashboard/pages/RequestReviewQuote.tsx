@@ -12,6 +12,7 @@ export default function RequestReviewQuote() {
     const { id } = useParams();
     const navigate = useNavigate();
     const providerId = useAppSelector(state => state.provider?.id);
+    const providerState = useAppSelector(state => state.provider);
     const [requestData, setRequestData] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [existingQuote, setExistingQuote] = useState<any>(null);
@@ -290,6 +291,30 @@ export default function RequestReviewQuote() {
                         </div>
 
                         <form onSubmit={handleSendQuote} className="p-6 space-y-5">
+                            {(requestData.serviceMode === 'ONSITE' || (!requestData.serviceMode && requestData.onSite)) && (
+                                providerState?.offersOnsite && (providerState?.travelFee ?? 0) > 0 ? (
+                                    <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900">
+                                        <span className="font-bold block">Onsite Travel Fee Disclosure</span>
+                                        <span className="text-blue-700">
+                                            Your configured onsite travel fee (<strong>₹{providerState.travelFee}</strong>) will be shown to the customer and collected at booking confirmation.
+                                        </span>
+                                    </div>
+                                ) : (
+                                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-1">
+                                        <span className="font-bold block">Onsite Travel Fee Required</span>
+                                        <span className="block text-amber-800">
+                                            You must enable onsite visits and configure a travel fee before quoting on onsite requests.
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => navigate('/provider/dashboard/account')}
+                                            className="font-bold text-indigo-700 underline cursor-pointer"
+                                        >
+                                            Configure in Provider Account &rarr;
+                                        </button>
+                                    </div>
+                                )
+                            )}
 
                             <div>
                                 <label className="block text-xs font-bold text-gray-700 mb-1">Estimated Total Price (INR)</label>

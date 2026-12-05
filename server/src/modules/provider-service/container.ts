@@ -25,14 +25,14 @@ const providerServiceRepository = new ProviderServiceRepository();
 const providerRepository = new ProviderRepository();
 const s3ProviderServiceUrlService = new S3ProviderServiceUrlService(s3client);
 
-const createProviderServiceUsecase = new CreateProviderServiceUsecase(providerServiceRepository);
+const createProviderServiceUsecase = new CreateProviderServiceUsecase(providerServiceRepository, providerRepository);
 const getProviderServiceUsecase = new GetProviderServiceUsecase(providerServiceRepository);
 const getProviderServicesUsecase = new GetProviderServicesUsecase(providerServiceRepository);
 const getProviderCatalogAnalyticsUsecase = new GetProviderCatalogAnalyticsUsecase(
     providerServiceRepository,
     providerRepository
 );
-const updateProviderServiceUsecase = new UpdateProviderServiceUsecase(providerServiceRepository);
+const updateProviderServiceUsecase = new UpdateProviderServiceUsecase(providerServiceRepository, providerRepository);
 const getUploadUrlUsecase = new GetUploadUrlUsecase(s3ProviderServiceUrlService);
 const getNearbyServicesUsecase = new GetNearbyServicesUsecase(providerServiceRepository);
 const getPopularServicesUsecase = new GetPopularServicesUsecase(providerServiceRepository);

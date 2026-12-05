@@ -21,6 +21,9 @@ class ProviderMapper{
             data.about,
             data.availability,
             data.avgResponseTime,
+            Boolean(data.offersOnsite),
+            typeof data.travelFee === "number" ? data.travelFee : 0,
+            typeof data.defaultDiagnosticFee === "number" ? data.defaultDiagnosticFee : 0,
         )
     }
 

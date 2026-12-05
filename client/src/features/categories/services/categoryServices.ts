@@ -91,6 +91,9 @@ export interface PublicProviderInfo {
     };
     avgResponseTime?: string;
     profilePhotoUrl: string | null;
+    offersOnsite?: boolean;
+    travelFee?: number;
+    defaultDiagnosticFee?: number;
 }
 
 export interface PublicProviderServiceItem {

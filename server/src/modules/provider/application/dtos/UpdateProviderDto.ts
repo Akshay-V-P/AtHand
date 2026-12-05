@@ -18,9 +18,13 @@ export interface IProviderUpdateData {
     about?: string,
     availability?: ProviderAvailability,
     avgResponseTime?: string,
+    offersOnsite?: boolean,
+    travelFee?: number,
+    defaultDiagnosticFee?: number,
 }
 
 export interface UpdateProviderDto {
     id: string;
-    updateData: IProviderUpdateData
+    updateData: IProviderUpdateData;
+    actorUserId?: string;
 }

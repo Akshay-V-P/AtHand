@@ -80,10 +80,11 @@ export class PaymentController {
             const userId = req.user?.id;
             if (!userId) throw new AppError("Unauthorized", HttpStatus.UNAUTHORIZED);
 
-            const { orderId } = req.body;
+            const { orderId, purpose } = req.body;
             const result = await this.payOrderWithWalletUseCase.execute({
                 orderId,
                 userId,
+                purpose,
             });
 
             ResponseHandler.success(res, HttpStatus.OK, "Payment successful via wallet", result);

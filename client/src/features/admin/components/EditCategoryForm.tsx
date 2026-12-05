@@ -11,6 +11,10 @@ interface Category {
   description?: string | null;
   slug: string;
   commissionPercentage: number;
+  minTravelFee?: number;
+  maxTravelFee?: number;
+  minDiagnosticFee?: number;
+  maxDiagnosticFee?: number;
 }
 
 interface EditCategoryFormProps {
@@ -39,6 +43,10 @@ export const EditCategoryForm: React.FC<EditCategoryFormProps> = ({
       description: category.description ?? "",
       slug: category.slug,
       commissionPercentage: category.commissionPercentage,
+      minTravelFee: category.minTravelFee ?? 0,
+      maxTravelFee: category.maxTravelFee ?? 5000,
+      minDiagnosticFee: category.minDiagnosticFee ?? 0,
+      maxDiagnosticFee: category.maxDiagnosticFee ?? 5000,
     });
   }, [category, reset]);
 
@@ -130,6 +138,75 @@ export const EditCategoryForm: React.FC<EditCategoryFormProps> = ({
             {errors.slug.message}
           </p>
         )}
+      </div>
+
+      {/* Pricing Boundaries */}
+      <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3.5 space-y-3">
+        <p className="text-xs font-semibold text-gray-700">
+          Provider Fee Boundaries (₹)
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Min Travel Fee
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              {...register("minTravelFee", { valueAsNumber: true })}
+              className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none"
+            />
+            {errors.minTravelFee && (
+              <p className="mt-1 text-xs text-red-500">{errors.minTravelFee.message}</p>
+            )}
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Max Travel Fee
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              {...register("maxTravelFee", { valueAsNumber: true })}
+              className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none"
+            />
+            {errors.maxTravelFee && (
+              <p className="mt-1 text-xs text-red-500">{errors.maxTravelFee.message}</p>
+            )}
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Min Diagnostic Fee
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              {...register("minDiagnosticFee", { valueAsNumber: true })}
+              className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none"
+            />
+            {errors.minDiagnosticFee && (
+              <p className="mt-1 text-xs text-red-500">{errors.minDiagnosticFee.message}</p>
+            )}
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-600 mb-1">
+              Max Diagnostic Fee
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              {...register("maxDiagnosticFee", { valueAsNumber: true })}
+              className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-600 focus:outline-none"
+            />
+            {errors.maxDiagnosticFee && (
+              <p className="mt-1 text-xs text-red-500">{errors.maxDiagnosticFee.message}</p>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Actions */}

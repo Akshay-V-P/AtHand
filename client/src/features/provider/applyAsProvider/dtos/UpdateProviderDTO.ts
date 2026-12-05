@@ -23,6 +23,9 @@ export interface IProviderUpdateData {
     about?: string;
     availability?: IProviderAvailability;
     avgResponseTime?: string;
+    offersOnsite?: boolean;
+    travelFee?: number;
+    defaultDiagnosticFee?: number;
 }
 
 export interface UpdateProviderDto {

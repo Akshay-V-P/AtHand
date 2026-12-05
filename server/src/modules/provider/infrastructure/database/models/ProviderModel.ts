@@ -118,6 +118,20 @@ const ProviderSchema = new mongoose.Schema({
         type: Number,
         default: 0,
         min: 0
+    },
+    offersOnsite: {
+        type: Boolean,
+        default: false
+    },
+    travelFee: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    defaultDiagnosticFee: {
+        type: Number,
+        default: 0,
+        min: 0
     }
 
 }, {

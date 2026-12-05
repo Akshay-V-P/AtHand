@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import {
     Briefcase,
     Clock,
+    DollarSign,
     Edit2,
     Locate,
     Mail,
@@ -44,6 +45,9 @@ interface AccountFormState {
     serviceRadius: string;
     avgResponseTime: string;
     about: string;
+    offersOnsite: boolean;
+    travelFee: string;
+    defaultDiagnosticFee: string;
     street: string;
     city: string;
     district: string;
@@ -65,6 +69,9 @@ const buildFormState = (provider: {
     serviceRadius?: number | null;
     avgResponseTime?: string | null;
     about?: string | null;
+    offersOnsite?: boolean;
+    travelFee?: number;
+    defaultDiagnosticFee?: number;
     location?: {
         address?: {
             street?: string;
@@ -93,6 +100,9 @@ const buildFormState = (provider: {
         serviceRadius: provider.serviceRadius !== null && provider.serviceRadius !== undefined ? String(provider.serviceRadius) : "5",
         avgResponseTime: provider.avgResponseTime ?? "15 Min",
         about: provider.about ?? "",
+        offersOnsite: Boolean(provider.offersOnsite),
+        travelFee: provider.travelFee !== undefined && provider.travelFee !== null ? String(provider.travelFee) : "0",
+        defaultDiagnosticFee: provider.defaultDiagnosticFee !== undefined && provider.defaultDiagnosticFee !== null ? String(provider.defaultDiagnosticFee) : "0",
         street: provider.location?.address?.street ?? "",
         city: provider.location?.address?.city ?? "",
         district: provider.location?.address?.district ?? "",
@@ -125,19 +135,46 @@ export default function ProviderAccountPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [isLocating, setIsLocating] = useState(false);
     const [form, setForm] = useState<AccountFormState>(() => buildFormState(provider));
+    const [categoryBounds, setCategoryBounds] = useState<{
+        minTravelFee: number;
+        maxTravelFee: number;
+        minDiagnosticFee: number;
+        maxDiagnosticFee: number;
+    }>({
+        minTravelFee: 0,
+        maxTravelFee: 5000,
+        minDiagnosticFee: 0,
+        maxDiagnosticFee: 5000,
+    });
 
     useEffect(() => {
         if (!lookupId) return;
 
         let cancelled = false;
-        apiService
-            .getProvider(lookupId)
-            .then((response) => {
+        Promise.all([apiService.getProvider(lookupId), apiService.getCategories().catch(() => null)])
+            .then(([response, catRes]) => {
                 if (cancelled) return;
                 const data = response.data?.data;
                 if (data) {
                     dispatch(setProvider(data));
                     setForm(buildFormState(data));
+
+                    const cats = catRes?.data?.data || catRes?.data || [];
+                    const provCatId =
+                        typeof data.serviceCategory === "object"
+                            ? data.serviceCategory?._id || data.serviceCategory?.id
+                            : data.serviceCategory;
+                    if (Array.isArray(cats) && provCatId) {
+                        const matched = cats.find((c: any) => (c.id || c._id) === provCatId);
+                        if (matched) {
+                            setCategoryBounds({
+                                minTravelFee: matched.minTravelFee ?? 0,
+                                maxTravelFee: matched.maxTravelFee ?? 5000,
+                                minDiagnosticFee: matched.minDiagnosticFee ?? 0,
+                                maxDiagnosticFee: matched.maxDiagnosticFee ?? 5000,
+                            });
+                        }
+                    }
                 }
             })
             .catch((error: unknown) => {
@@ -238,6 +275,38 @@ export default function ProviderAccountPage() {
             return;
         }
 
+        const parsedTravelFee = form.offersOnsite ? Number(form.travelFee) : 0;
+        if (form.offersOnsite) {
+            if (Number.isNaN(parsedTravelFee) || !Number.isFinite(parsedTravelFee) || parsedTravelFee <= 0) {
+                toast.error("Please enter a valid onsite travel fee greater than ₹0");
+                return;
+            }
+            if (
+                parsedTravelFee < categoryBounds.minTravelFee ||
+                parsedTravelFee > categoryBounds.maxTravelFee
+            ) {
+                toast.error(
+                    `Onsite travel fee must be between ₹${categoryBounds.minTravelFee} and ₹${categoryBounds.maxTravelFee}`
+                );
+                return;
+            }
+        }
+
+        const parsedDiagnosticFee = Number(form.defaultDiagnosticFee || 0);
+        if (Number.isNaN(parsedDiagnosticFee) || !Number.isFinite(parsedDiagnosticFee) || parsedDiagnosticFee < 0) {
+            toast.error("Default diagnostic fee must be a valid non-negative amount");
+            return;
+        }
+        if (
+            parsedDiagnosticFee < categoryBounds.minDiagnosticFee ||
+            parsedDiagnosticFee > categoryBounds.maxDiagnosticFee
+        ) {
+            toast.error(
+                `Default diagnostic fee must be between ₹${categoryBounds.minDiagnosticFee} and ₹${categoryBounds.maxDiagnosticFee}`
+            );
+            return;
+        }
+
         const parsedExperience = Math.max(0, Number(form.experience) || 0);
 
         if (
@@ -267,6 +336,9 @@ export default function ProviderAccountPage() {
                 serviceRadius: parsedRadius,
                 avgResponseTime: form.avgResponseTime.trim() || "15 Min",
                 about: form.about.trim(),
+                offersOnsite: form.offersOnsite,
+                travelFee: parsedTravelFee,
+                defaultDiagnosticFee: parsedDiagnosticFee,
                 availability: {
                     days: form.days,
                     startTime: form.startTime.trim() || "9:00 am",
@@ -514,6 +586,86 @@ export default function ProviderAccountPage() {
                             placeholder="Tell customers about your expertise, specializations, and service quality..."
                             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-indigo-100 disabled:opacity-70 disabled:cursor-not-allowed"
                         />
+                    </div>
+                </div>
+
+                {/* Onsite Travel & Diagnostic Pricing */}
+                <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-2xs space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
+                        <div className="flex items-center gap-2">
+                            <DollarSign size={18} className="text-blue-600" />
+                            <h3 className="text-base font-bold text-gray-900">Onsite Travel & Diagnostic Pricing</h3>
+                        </div>
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            {form.offersOnsite
+                                ? `Onsite Enabled • Travel ₹${Number(form.travelFee || 0).toLocaleString("en-IN")}`
+                                : "Non-Onsite Only (Workshop / Pick & Drop)"}
+                        </span>
+                    </div>
+
+                    <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <p className="text-sm font-bold text-gray-900">Offer Onsite Service Visits</p>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                                Enable this to accept onsite repair requests and collect a configured travel fee when customers book an onsite visit.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            disabled={!isEditing}
+                            onClick={() =>
+                                setForm((prev) => ({
+                                    ...prev,
+                                    offersOnsite: !prev.offersOnsite,
+                                    travelFee: !prev.offersOnsite ? prev.travelFee : "0",
+                                }))
+                            }
+                            className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all shrink-0 ${
+                                form.offersOnsite
+                                    ? "bg-blue-600 text-white border-blue-600"
+                                    : "bg-white text-gray-600 border-gray-300"
+                            } ${isEditing ? "cursor-pointer" : "opacity-80 cursor-not-allowed"}`}
+                        >
+                            {form.offersOnsite ? "Onsite Enabled" : "Enable Onsite"}
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <InputField
+                                inputLabel="Onsite Travel Fee (₹)"
+                                type="number"
+                                min={categoryBounds.minTravelFee}
+                                max={categoryBounds.maxTravelFee}
+                                step="1"
+                                value={form.offersOnsite ? form.travelFee : "0"}
+                                disabled={!isEditing || !form.offersOnsite}
+                                onChange={(e) => handleFieldChange("travelFee", e.target.value)}
+                                placeholder="e.g. 150"
+                            />
+                            <p className="text-[11px] text-gray-500 mt-1">
+                                {form.offersOnsite
+                                    ? `Required for onsite visits. Category allowed range: ₹${categoryBounds.minTravelFee} – ₹${categoryBounds.maxTravelFee}.`
+                                    : "Not applicable unless onsite service visits are enabled."}
+                            </p>
+                        </div>
+
+                        <div>
+                            <InputField
+                                inputLabel="Default Diagnostic Fee (₹)"
+                                type="number"
+                                min={categoryBounds.minDiagnosticFee}
+                                max={categoryBounds.maxDiagnosticFee}
+                                step="1"
+                                value={form.defaultDiagnosticFee}
+                                disabled={!isEditing}
+                                onChange={(e) => handleFieldChange("defaultDiagnosticFee", e.target.value)}
+                                placeholder="e.g. 250"
+                            />
+                            <p className="text-[11px] text-gray-500 mt-1">
+                                Default fee when actual diagnostic work is performed and customer declines the repair estimate. Allowed range: ₹{categoryBounds.minDiagnosticFee} – ₹{categoryBounds.maxDiagnosticFee}.
+                            </p>
+                        </div>
                     </div>
                 </div>
 

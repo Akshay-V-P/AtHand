@@ -26,10 +26,12 @@ export interface GetProviderDashboardInput {
 }
 
 const ACTIVE_ORDER_STATUSES = new Set([
+    "TRAVEL_FEE_PENDING",
     "ACCEPTED",
     "SCHEDULED",
     "DIAGNOSIS_IN_PROGRESS",
     "ESTIMATE_PENDING_APPROVAL",
+    "DIAGNOSTIC_FEE_PENDING",
     "REPAIR_IN_PROGRESS",
     "WAITING_FOR_PAYMENT",
     "IN_PROGRESS",
@@ -52,6 +54,8 @@ const CANCELLED_STATUSES = new Set([
 const getOrderLifecycleInfo = (status: string): { label: string; progress: number } => {
     const upper = status.toUpperCase();
     switch (upper) {
+        case "TRAVEL_FEE_PENDING":
+            return { label: "Travel Fee Pending", progress: 10 };
         case "ACCEPTED":
         case "SCHEDULED":
         case "PENDING":
@@ -61,6 +65,8 @@ const getOrderLifecycleInfo = (status: string): { label: string; progress: numbe
         case "ESTIMATE_PENDING_APPROVAL":
         case "AWAITING_CUSTOMER":
             return { label: "Estimate Sent", progress: 55 };
+        case "DIAGNOSTIC_FEE_PENDING":
+            return { label: "Diagnostic Fee Due", progress: 70 };
         case "REPAIR_IN_PROGRESS":
         case "IN_PROGRESS":
             return { label: "Repairing", progress: 75 };

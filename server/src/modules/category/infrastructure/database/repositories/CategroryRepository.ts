@@ -28,7 +28,11 @@ export class CategoryRepository
             commissionPercentage: category.commissionPercentage,
             slug: category.slug,
             icon: category.icon,
-            status: category.status
+            status: category.status,
+            minTravelFee: category.minTravelFee,
+            maxTravelFee: category.maxTravelFee,
+            minDiagnosticFee: category.minDiagnosticFee,
+            maxDiagnosticFee: category.maxDiagnosticFee,
         });
 
         return CategoryMapper.toDomain(document);
@@ -119,7 +123,11 @@ export class CategoryRepository
                     commissionPercentage:
                         category.commissionPercentage,
                     slug: category.slug,
-                    icon: category.icon
+                    icon: category.icon,
+                    minTravelFee: category.minTravelFee,
+                    maxTravelFee: category.maxTravelFee,
+                    minDiagnosticFee: category.minDiagnosticFee,
+                    maxDiagnosticFee: category.maxDiagnosticFee,
                 }
             );
 

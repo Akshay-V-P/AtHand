@@ -10,7 +10,7 @@ export class ServiceRequestRepository implements IServiceRequestRepository {
         const persistenceModel = ServiceRequestMapper.toPersistence(serviceRequest);
         const created = await ServiceRequestModel.create(persistenceModel);
         const populated = await ServiceRequestModel.findById(created._id)
-            .populate("providerId", "businessName location averageRating totalReviews")
+            .populate("providerId", "businessName location averageRating totalReviews offersOnsite travelFee defaultDiagnosticFee")
             .populate("providerServiceId", "name startingPrice")
             .populate("categoryId", "name commissionPercentage")
             .lean();
@@ -20,7 +20,7 @@ export class ServiceRequestRepository implements IServiceRequestRepository {
     async findById(id: string): Promise<ServiceRequest | null> {
         if (!mongoose.Types.ObjectId.isValid(id)) return null;
         const document = await ServiceRequestModel.findById(id)
-            .populate("providerId", "businessName location averageRating totalReviews")
+            .populate("providerId", "businessName location averageRating totalReviews offersOnsite travelFee defaultDiagnosticFee")
             .populate("providerServiceId", "name startingPrice")
             .populate("categoryId", "name commissionPercentage")
             .lean();
@@ -44,7 +44,7 @@ export class ServiceRequestRepository implements IServiceRequestRepository {
 
         const [documents, total] = await Promise.all([
             ServiceRequestModel.find(query)
-                .populate("providerId", "businessName location averageRating totalReviews")
+                .populate("providerId", "businessName location averageRating totalReviews offersOnsite travelFee defaultDiagnosticFee")
                 .populate("providerServiceId", "name startingPrice")
                 .populate("categoryId", "name commissionPercentage")
                 .sort({ createdAt: -1 })
@@ -66,7 +66,7 @@ export class ServiceRequestRepository implements IServiceRequestRepository {
             { $set: updates },
             { new: true }
         )
-            .populate("providerId", "businessName location averageRating totalReviews")
+            .populate("providerId", "businessName location averageRating totalReviews offersOnsite travelFee defaultDiagnosticFee")
             .populate("providerServiceId", "name startingPrice")
             .populate("categoryId", "name commissionPercentage")
             .lean();

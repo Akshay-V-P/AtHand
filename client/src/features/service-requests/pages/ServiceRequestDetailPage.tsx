@@ -89,6 +89,7 @@ const formatRepairDuration = (duration: string | undefined): string => {
 const getOrderStatusBadgeClass = (status: OrderStatus | string) => {
     switch (status) {
         case 'REQUESTED':
+        case 'TRAVEL_FEE_PENDING':
         case 'pending':
             return 'bg-amber-100 text-amber-800';
         case 'ACCEPTED':
@@ -97,6 +98,8 @@ const getOrderStatusBadgeClass = (status: OrderStatus | string) => {
         case 'IN_PROGRESS':
         case 'repair_in_progress':
             return 'bg-cyan-100 text-cyan-800';
+        case 'DIAGNOSTIC_FEE_PENDING':
+            return 'bg-orange-100 text-orange-800';
         case 'AWAITING_CUSTOMER':
         case 'estimate_pending_approval':
         case 'waiting_for_payment':
@@ -106,6 +109,7 @@ const getOrderStatusBadgeClass = (status: OrderStatus | string) => {
             return 'bg-emerald-100 text-emerald-800';
         case 'CANCELLED':
         case 'cancelled':
+        case 'CLOSED_WITHOUT_REPAIR':
         case 'closed_without_repair':
             return 'bg-rose-100 text-rose-800';
         default:
@@ -117,14 +121,20 @@ const formatOrderStatus = (status: OrderStatus | string) => {
     switch (status) {
         case 'REQUESTED':
             return 'Requested';
+        case 'TRAVEL_FEE_PENDING':
+            return 'Travel Fee Pending';
         case 'ACCEPTED':
             return 'Accepted';
         case 'IN_PROGRESS':
             return 'In Progress';
+        case 'DIAGNOSTIC_FEE_PENDING':
+            return 'Diagnostic Fee Pending';
         case 'AWAITING_CUSTOMER':
             return 'Awaiting Customer';
         case 'COMPLETED':
             return 'Completed';
+        case 'CLOSED_WITHOUT_REPAIR':
+            return 'Closed Without Repair';
         case 'CANCELLED':
             return 'Cancelled';
         default:
@@ -178,6 +188,7 @@ const ServiceRequestDetailPage = () => {
     const [appointmentDate, setAppointmentDate] = useState<string>('');
     const [timeSlot, setTimeSlot] = useState<string>('10:00 AM - 12:00 PM');
     const [accessInstructions, setAccessInstructions] = useState<string>('');
+    const [bookingPaymentMethod, setBookingPaymentMethod] = useState<'ONLINE' | 'WALLET'>('ONLINE');
     const [isAccepting, setIsAccepting] = useState(false);
     const [expandedQuotes, setExpandedQuotes] = useState<Record<string, boolean>>({});
 
@@ -232,29 +243,46 @@ const ServiceRequestDetailPage = () => {
                         const fetchedOrder = orderRes.data.data;
                         setOrder(fetchedOrder);
 
-                        // Check if latest payment attempt for this order failed
+                        // Check if latest payment attempt for the active charge purpose failed
                         const orderDbId = fetchedOrder.id || fetchedOrder._id;
-                        if (orderDbId && (fetchedOrder.status === 'WAITING_FOR_PAYMENT' || (fetchedOrder.status as any) === 'waiting_for_payment')) {
+                        const normalizedOrderStatus = String(fetchedOrder.status || '').toUpperCase();
+                        const activePurpose =
+                            normalizedOrderStatus === 'TRAVEL_FEE_PENDING'
+                                ? 'TRAVEL_FEE'
+                                : normalizedOrderStatus === 'DIAGNOSTIC_FEE_PENDING'
+                                ? 'DIAGNOSTIC_FEE'
+                                : normalizedOrderStatus === 'WAITING_FOR_PAYMENT'
+                                ? 'ORDER_PAYMENT'
+                                : null;
+
+                        if (orderDbId && activePurpose) {
                             try {
                                 const payRes = await paymentApi.getPaymentsByOrder(orderDbId);
                                 if (payRes.data.success && Array.isArray(payRes.data.data) && payRes.data.data.length > 0) {
-                                    const sorted = [...payRes.data.data].sort((a: any, b: any) =>
+                                    const filtered = payRes.data.data.filter(
+                                        (p: any) => (p.purpose || 'ORDER_PAYMENT') === activePurpose
+                                    );
+                                    const sorted = [...filtered].sort((a: any, b: any) =>
                                         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
                                     );
                                     const latest = sorted[0];
-                                    if (latest.status === 'FAILED') {
+                                    if (latest?.status === 'FAILED') {
                                         setPaymentFailure({
                                             hasFailed: true,
                                             reason: latest.failureReason || 'Previous payment attempt was declined or failed',
                                             failedAt: new Date(latest.updatedAt || latest.createdAt),
                                         });
-                                    } else if (latest.status === 'COMPLETED') {
+                                    } else {
                                         setPaymentFailure(null);
                                     }
+                                } else {
+                                    setPaymentFailure(null);
                                 }
                             } catch {
                                 // Non-blocking if payment history lookup fails
                             }
+                        } else {
+                            setPaymentFailure(null);
                         }
                     } else {
                         setOrder(null);
@@ -346,10 +374,24 @@ const ServiceRequestDetailPage = () => {
             });
 
             if (response.data.success) {
-                toast.success('Quote accepted! Order created.');
+                const createdOrder = response.data.data;
                 setIsAcceptModalOpen(false);
-                setOrder(response.data.data);
-                await loadDetails();
+                setOrder(createdOrder);
+
+                const createdOrderId = createdOrder.id || createdOrder._id;
+                if (createdOrder.status === 'TRAVEL_FEE_PENDING' && createdOrderId) {
+                    toast.success('Order created! Completing onsite travel fee payment...');
+                    await loadDetails(true);
+                    await handleOrderChargePayment(
+                        createdOrderId,
+                        'TRAVEL_FEE',
+                        bookingPaymentMethod,
+                        createdOrder.orderNumber
+                    );
+                } else {
+                    toast.success('Quote accepted! Order created.');
+                    await loadDetails();
+                }
             }
         } catch (error: any) {
             toast.error(error.response?.data?.message || 'Failed to accept quote');
@@ -371,9 +413,16 @@ const ServiceRequestDetailPage = () => {
                 rejectionReason: action === 'DECLINE' ? declineReason : undefined
             });
             if (res.data.success) {
-                toast.success(action === 'APPROVE' ? 'Repair estimate approved!' : 'Repair declined. Service closed.');
+                const updatedOrder = res.data.data;
+                if (action === 'APPROVE') {
+                    toast.success('Repair estimate approved!');
+                } else if (updatedOrder.status === 'DIAGNOSTIC_FEE_PENDING') {
+                    toast.success('Estimate declined. Please pay the diagnostic fee to close this order.');
+                } else {
+                    toast.success('Repair declined. Service closed without repair.');
+                }
                 setIsDeclineModalOpen(false);
-                setOrder(res.data.data);
+                setOrder(updatedOrder);
                 await loadDetails();
             }
         } catch (error: any) {
@@ -383,21 +432,30 @@ const ServiceRequestDetailPage = () => {
         }
     };
 
-    // Process Payment
-    const handleProcessPayment = async (overrideMethod?: 'ONLINE' | 'UPI' | 'CASH' | 'WALLET') => {
-        if (!order?.id && !order?._id) return;
-        const orderId = order.id || order._id!;
-        const activeMethod = overrideMethod || paymentMethod;
+    // Unified Charge Payment Flow (TRAVEL_FEE, DIAGNOSTIC_FEE, ORDER_PAYMENT)
+    const handleOrderChargePayment = async (
+        targetOrderId: string,
+        purpose: 'TRAVEL_FEE' | 'DIAGNOSTIC_FEE' | 'ORDER_PAYMENT',
+        activeMethod: 'ONLINE' | 'UPI' | 'CASH' | 'WALLET',
+        orderNumberLabel?: string
+    ) => {
+        if (isPaying) return;
 
-        // Handle Customer Wallet Payment
+        // Wallet payment
         if (activeMethod === 'WALLET') {
             try {
                 setIsPaying(true);
                 toast.loading('Processing payment via AtHand Wallet...', { id: 'wallet-pay' });
-                const res = await paymentApi.payWithWallet(orderId);
+                const res = await paymentApi.payWithWallet(targetOrderId, purpose);
                 toast.dismiss('wallet-pay');
                 if (res.data.success) {
-                    toast.success('Paid successfully using your AtHand Wallet!');
+                    const successMsg =
+                        purpose === 'TRAVEL_FEE'
+                            ? 'Onsite travel fee paid! Booking confirmed.'
+                            : purpose === 'DIAGNOSTIC_FEE'
+                            ? 'Diagnostic fee paid. Order closed without repair.'
+                            : 'Paid successfully using your AtHand Wallet!';
+                    toast.success(successMsg);
                     setPaymentFailure(null);
                     setIsPaymentModalOpen(false);
                     queryClient.invalidateQueries({ queryKey: walletQueryKeys.customer() });
@@ -418,11 +476,15 @@ const ServiceRequestDetailPage = () => {
             return;
         }
 
-        // Handle Cash on Delivery
+        // Cash on Delivery (repair completion only)
         if (activeMethod === 'CASH') {
+            if (purpose !== 'ORDER_PAYMENT') {
+                toast.error('Please pay this fee online via Razorpay or AtHand Wallet');
+                return;
+            }
             try {
                 setIsPaying(true);
-                const res = await orderApi.processPayment(orderId, { paymentMethod: 'CASH' });
+                const res = await orderApi.processPayment(targetOrderId, { paymentMethod: 'CASH' });
                 if (res.data.success) {
                     toast.success('Cash payment option confirmed! Order updated.');
                     setPaymentFailure(null);
@@ -444,11 +506,10 @@ const ServiceRequestDetailPage = () => {
             return;
         }
 
-        // Handle Razorpay Online / UPI Gateway Checkout
+        // Razorpay Online / UPI Gateway Checkout
         try {
             setIsPaying(true);
 
-            // 1. Ensure Razorpay Checkout SDK is loaded
             const isLoaded = await loadRazorpayScript();
             if (!isLoaded) {
                 const failMsg = 'Unable to load payment gateway. Please check your internet connection and try again.';
@@ -462,11 +523,10 @@ const ServiceRequestDetailPage = () => {
                 return;
             }
 
-            // 2. Initiate Payment on Backend
             toast.loading('Initiating secure payment...', { id: 'payment-init' });
             const initRes = await paymentApi.initiatePayment({
-                purpose: 'ORDER_PAYMENT',
-                referenceId: orderId,
+                purpose,
+                referenceId: targetOrderId,
             });
 
             if (!initRes.data.success || !initRes.data.data) {
@@ -476,13 +536,19 @@ const ServiceRequestDetailPage = () => {
             const checkoutData = initRes.data.data;
             toast.dismiss('payment-init');
 
-            // 3. Open Razorpay Checkout Modal
+            const descLabel =
+                purpose === 'TRAVEL_FEE'
+                    ? `Onsite Travel Fee for Order #${orderNumberLabel || ''}`
+                    : purpose === 'DIAGNOSTIC_FEE'
+                    ? `Diagnostic Fee for Order #${orderNumberLabel || ''}`
+                    : `Payment for Order #${orderNumberLabel || ''}`;
+
             const options: RazorpayCheckoutOptions = {
                 key: checkoutData.keyId || (import.meta.env.VITE_RAZORPAY_KEY_ID as string) || '',
                 amount: checkoutData.amountInPaise,
                 currency: checkoutData.currency || 'INR',
                 name: 'AtHand Repair Services',
-                description: `Payment for Order #${order.orderNumber}`,
+                description: descLabel,
                 order_id: checkoutData.razorpayOrderId,
                 prefill: {
                     name: user?.name || undefined,
@@ -514,7 +580,13 @@ const ServiceRequestDetailPage = () => {
                         });
 
                         if (verifyRes.data.success) {
-                            toast.success('Payment verified successfully! Repair order completed.', { id: 'verify-payment' });
+                            const doneMsg =
+                                purpose === 'TRAVEL_FEE'
+                                    ? 'Travel fee verified! Onsite booking confirmed.'
+                                    : purpose === 'DIAGNOSTIC_FEE'
+                                    ? 'Diagnostic fee verified! Order closed without repair.'
+                                    : 'Payment verified successfully! Repair order completed.';
+                            toast.success(doneMsg, { id: 'verify-payment' });
                             setPaymentFailure(null);
                             setIsPaymentModalOpen(false);
                             await loadDetails();
@@ -553,7 +625,6 @@ const ServiceRequestDetailPage = () => {
                     failedAt: new Date(),
                 });
 
-                // Asynchronously report payment failure to server
                 paymentApi.reportPaymentFailure({
                     razorpayOrderId: resp.error?.metadata?.order_id || checkoutData.razorpayOrderId,
                     razorpayPaymentId: resp.error?.metadata?.payment_id,
@@ -573,6 +644,14 @@ const ServiceRequestDetailPage = () => {
             });
             setIsPaying(false);
         }
+    };
+
+    // Process Payment (Repair Bill)
+    const handleProcessPayment = async (overrideMethod?: 'ONLINE' | 'UPI' | 'CASH' | 'WALLET') => {
+        if (!order?.id && !order?._id) return;
+        const orderId = order.id || order._id!;
+        const activeMethod = overrideMethod || paymentMethod;
+        await handleOrderChargePayment(orderId, 'ORDER_PAYMENT', activeMethod, order.orderNumber);
     };
 
     // Retry Razorpay Online Payment directly
@@ -699,17 +778,31 @@ const ServiceRequestDetailPage = () => {
     const activePhoto = mediaUrls[activeImageIndex] || mediaUrls[0];
 
     // Determine current order state matching backend OrderStatus & WorkStage
+    const isOnsiteRequest =
+        request.serviceMode === 'ONSITE' || (!request.serviceMode && request.onSite === true);
+
+    const isTravelFeePending =
+        order?.status === 'TRAVEL_FEE_PENDING' ||
+        (Boolean(order?.charges?.travel?.applicable) && order?.charges?.travel?.paymentStatus !== 'PAID');
+
+    const isDiagnosticFeePending =
+        order?.status === 'DIAGNOSTIC_FEE_PENDING';
+
     const isWaitingForBillApproval =
-        order?.repairEstimate?.status === 'PENDING' ||
-        order?.status === 'ESTIMATE_PENDING_APPROVAL' ||
-        (order?.status === 'AWAITING_CUSTOMER' && !order?.completionDetails?.completedAt) ||
-        (order?.status as any) === 'estimate_pending_approval';
+        !isTravelFeePending &&
+        !isDiagnosticFeePending &&
+        (order?.repairEstimate?.status === 'PENDING' ||
+            order?.status === 'ESTIMATE_PENDING_APPROVAL' ||
+            (order?.status === 'AWAITING_CUSTOMER' && !order?.completionDetails?.completedAt) ||
+            (order?.status as any) === 'estimate_pending_approval');
 
     const isWaitingForPayment =
-        order?.status === 'WAITING_FOR_PAYMENT' ||
-        (order?.payment?.status !== 'PAID' && !!order?.completionDetails?.completedAt) ||
-        (order?.status === 'AWAITING_CUSTOMER' && !!order?.completionDetails?.completedAt) ||
-        (order?.status as any) === 'waiting_for_payment';
+        !isTravelFeePending &&
+        !isDiagnosticFeePending &&
+        (order?.status === 'WAITING_FOR_PAYMENT' ||
+            (order?.payment?.status !== 'PAID' && !!order?.completionDetails?.completedAt) ||
+            (order?.status === 'AWAITING_CUSTOMER' && !!order?.completionDetails?.completedAt) ||
+            (order?.status as any) === 'waiting_for_payment');
 
     const isCompleted =
         order?.status === 'COMPLETED' ||
@@ -717,27 +810,31 @@ const ServiceRequestDetailPage = () => {
         (order?.status as any) === 'completed';
 
     const isRepairInProgress =
-        order?.status === 'IN_PROGRESS' ||
-        order?.status === 'REPAIR_IN_PROGRESS' ||
-        order?.repairEstimate?.status === 'APPROVED' ||
-        order?.workStage === 'REPAIR' ||
-        order?.workStage === 'TESTING' ||
-        (order?.status as any) === 'repair_in_progress';
+        !isTravelFeePending &&
+        !isDiagnosticFeePending &&
+        (order?.status === 'IN_PROGRESS' ||
+            order?.status === 'REPAIR_IN_PROGRESS' ||
+            (order?.repairEstimate?.status === 'APPROVED' && order?.status !== 'ACCEPTED' && order?.status !== 'DIAGNOSIS_IN_PROGRESS') ||
+            order?.workStage === 'REPAIR' ||
+            order?.workStage === 'TESTING' ||
+            (order?.status as any) === 'repair_in_progress');
 
     const isClosedWithoutRepair =
-        order?.status === 'CANCELLED' ||
-        order?.status === 'CLOSED_WITHOUT_REPAIR' ||
-        order?.repairEstimate?.status === 'REJECTED' ||
-        (order?.status as any) === 'closed_without_repair';
+        !isDiagnosticFeePending &&
+        (order?.status === 'CANCELLED' ||
+            order?.status === 'CLOSED_WITHOUT_REPAIR' ||
+            (order?.status as any) === 'closed_without_repair');
 
     const isDiagnoseCompleted =
-        !!order?.diagnosis?.completedAt ||
-        order?.status === 'DIAGNOSIS_IN_PROGRESS' ||
-        isWaitingForBillApproval ||
-        isRepairInProgress ||
-        isWaitingForPayment ||
-        isCompleted ||
-        (order && order.status !== 'REQUESTED' && order.status !== 'ACCEPTED' && (order.status as any) !== 'pending' && (order.status as any) !== 'scheduled');
+        !isTravelFeePending &&
+        (!!order?.diagnosis?.completedAt ||
+            order?.status === 'DIAGNOSIS_IN_PROGRESS' ||
+            isWaitingForBillApproval ||
+            isDiagnosticFeePending ||
+            isRepairInProgress ||
+            isWaitingForPayment ||
+            isCompleted ||
+            (order && order.status !== 'REQUESTED' && order.status !== 'ACCEPTED' && (order.status as any) !== 'pending' && (order.status as any) !== 'scheduled'));
 
     // Provider details
     const activeProvider = order?.providerId || (order?.quoteId ? quotes.find(q => q.id === order.quoteId)?.providerId : null);
@@ -755,7 +852,6 @@ const ServiceRequestDetailPage = () => {
             { title: 'Baseline Inspection & Diagnostic Quote', amount: order?.initialQuoteAmount || 0 }
         ];
 
-    const laborFee = order?.repairEstimate?.laborCost || 0;
     const otherCharges = order?.repairEstimate?.otherCharges || 0;
     const totalBillAmount = order?.repairEstimate?.totalAmount || order?.finalAmount || order?.initialQuoteAmount || 0;
 
@@ -1099,6 +1195,123 @@ const ServiceRequestDetailPage = () => {
                                         </div>
                                     </div>
 
+                                    {/* Action Required Banner for Onsite Travel Fee Payment */}
+                                    {isTravelFeePending && (
+                                        <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 shadow-xs space-y-4">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <div className="flex items-start gap-3">
+                                                    <div className="p-2.5 bg-amber-100 text-amber-700 rounded-xl shrink-0">
+                                                        <CreditCard size={20} />
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="text-sm sm:text-base font-extrabold text-amber-950">
+                                                            Confirm Onsite Booking — Travel Fee Required
+                                                        </h4>
+                                                        <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+                                                            Pay the provider&apos;s snapshotted onsite travel fee to confirm their visit. This travel fee is separate from repair costs and will never be charged again.
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="text-left sm:text-right shrink-0">
+                                                    <span className="text-[11px] font-bold uppercase text-amber-700 block">Payable Now</span>
+                                                    <span className="text-2xl font-black text-amber-950">
+                                                        ₹{Number(order.charges?.travel?.amount || 0).toLocaleString()}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {paymentFailure?.hasFailed && (
+                                                <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-800 flex items-center gap-2">
+                                                    <AlertCircle size={15} className="text-red-600 shrink-0" />
+                                                    <span><strong>Previous attempt failed:</strong> {paymentFailure.reason}</span>
+                                                </div>
+                                            )}
+
+                                            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                                                <button
+                                                    type="button"
+                                                    disabled={isPaying || (customerWallet?.balance ?? 0) < Number(order.charges?.travel?.amount || 0)}
+                                                    onClick={() => handleOrderChargePayment(order.id || order._id!, 'TRAVEL_FEE', 'WALLET', order.orderNumber)}
+                                                    className="px-4 py-2.5 rounded-xl text-xs font-bold border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                                                >
+                                                    <Wallet size={14} />
+                                                    Pay via Wallet (₹{(customerWallet?.balance ?? 0).toFixed(0)})
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={isPaying}
+                                                    onClick={() => handleOrderChargePayment(order.id || order._id!, 'TRAVEL_FEE', 'ONLINE', order.orderNumber)}
+                                                    className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer disabled:opacity-50 inline-flex items-center gap-2 shadow-xs"
+                                                >
+                                                    {isPaying ? <RefreshCw size={14} className="animate-spin" /> : <CreditCard size={14} />}
+                                                    {paymentFailure?.hasFailed ? 'Retry Travel Fee Payment' : `Pay ₹${Number(order.charges?.travel?.amount || 0).toLocaleString()} with Razorpay`}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Action Required Banner for Diagnostic Fee Payment (after declining estimate) */}
+                                    {isDiagnosticFeePending && (
+                                        <div className="bg-orange-50 border-2 border-orange-300 rounded-2xl p-5 shadow-xs space-y-4">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <div className="flex items-start gap-3">
+                                                    <div className="p-2.5 bg-orange-100 text-orange-700 rounded-xl shrink-0">
+                                                        <AlertCircle size={20} />
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="text-sm sm:text-base font-extrabold text-orange-950">
+                                                            Diagnostic Fee Payment Required to Close Order
+                                                        </h4>
+                                                        <p className="text-xs text-orange-900 mt-0.5 leading-relaxed">
+                                                            You declined the repair estimate. Because the technician performed detailed diagnostic work, the snapshotted diagnostic fee applies.
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="text-left sm:text-right shrink-0">
+                                                    <span className="text-[11px] font-bold uppercase text-orange-700 block">Diagnostic Fee Due</span>
+                                                    <span className="text-2xl font-black text-orange-950">
+                                                        ₹{Number(order.charges?.diagnostic?.fee || 0).toLocaleString()}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            {order.charges?.diagnostic?.description && (
+                                                <div className="bg-white/80 rounded-xl p-3 border border-orange-200 text-xs text-gray-800">
+                                                    <span className="font-bold text-orange-950 block mb-0.5">Diagnostic Work Performed:</span>
+                                                    <span>{order.charges.diagnostic.description}</span>
+                                                </div>
+                                            )}
+
+                                            {paymentFailure?.hasFailed && (
+                                                <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-800 flex items-center gap-2">
+                                                    <AlertCircle size={15} className="text-red-600 shrink-0" />
+                                                    <span><strong>Previous attempt failed:</strong> {paymentFailure.reason}</span>
+                                                </div>
+                                            )}
+
+                                            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                                                <button
+                                                    type="button"
+                                                    disabled={isPaying || (customerWallet?.balance ?? 0) < Number(order.charges?.diagnostic?.fee || 0)}
+                                                    onClick={() => handleOrderChargePayment(order.id || order._id!, 'DIAGNOSTIC_FEE', 'WALLET', order.orderNumber)}
+                                                    className="px-4 py-2.5 rounded-xl text-xs font-bold border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                                                >
+                                                    <Wallet size={14} />
+                                                    Pay via Wallet (₹{(customerWallet?.balance ?? 0).toFixed(0)})
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={isPaying}
+                                                    onClick={() => handleOrderChargePayment(order.id || order._id!, 'DIAGNOSTIC_FEE', 'ONLINE', order.orderNumber)}
+                                                    className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-600 hover:bg-orange-700 cursor-pointer disabled:opacity-50 inline-flex items-center gap-2 shadow-xs"
+                                                >
+                                                    {isPaying ? <RefreshCw size={14} className="animate-spin" /> : <CreditCard size={14} />}
+                                                    {paymentFailure?.hasFailed ? 'Retry Diagnostic Payment' : `Pay ₹${Number(order.charges?.diagnostic?.fee || 0).toLocaleString()} with Razorpay`}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
                                     {/* Action Required Banner for Estimate Approval */}
                                     {isWaitingForBillApproval && (
                                         <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex items-start gap-3.5">
@@ -1215,9 +1428,11 @@ const ServiceRequestDetailPage = () => {
                                         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-gray-100">
                                             <div className="flex items-baseline gap-2">
                                                 <h3 className="text-base sm:text-lg font-extrabold text-gray-900 tracking-tight underline underline-offset-8 decoration-gray-900 decoration-2">
-                                                    {isWaitingForBillApproval ? 'UPDATED REPAIR BILL' : isWaitingForPayment ? 'FINAL BILL' : isCompleted ? 'SERVICE INVOICE' : 'ESTIMATED BILLING'}
+                                                    {isWaitingForBillApproval ? 'UPDATED REPAIR BILL' : isDiagnosticFeePending ? 'DIAGNOSTIC FEE DUE' : isTravelFeePending ? 'BOOKING SUMMARY' : isWaitingForPayment ? 'FINAL BILL' : isCompleted ? 'SERVICE INVOICE' : 'ESTIMATED BILLING'}
                                                 </h3>
                                                 <span className="text-xs sm:text-sm font-medium">
+                                                    {isTravelFeePending && <span className="text-amber-700 font-semibold">(Awaiting Onsite Travel Fee)</span>}
+                                                    {isDiagnosticFeePending && <span className="text-orange-700 font-semibold">(Awaiting Diagnostic Fee Payment)</span>}
                                                     {isWaitingForBillApproval && <span className="text-gray-500">(Waiting for Bill Approval)</span>}
                                                     {isWaitingForPayment && (
                                                         paymentFailure?.hasFailed ? (
@@ -1354,6 +1569,47 @@ const ServiceRequestDetailPage = () => {
                                                 </div>
                                             )}
 
+                                            {/* Onsite Travel Fee Already Paid Notice */}
+                                            {order?.charges?.travel?.applicable && order.charges.travel.paymentStatus === 'PAID' && (
+                                                <div className="mt-3 bg-blue-50/80 border border-blue-200 rounded-xl p-3 flex items-center justify-between text-xs text-blue-900">
+                                                    <span className="font-semibold flex items-center gap-1.5">
+                                                        <CheckCircle2 size={14} className="text-blue-600" />
+                                                        Onsite Travel Fee (₹{order.charges.travel.amount.toLocaleString()}) already paid at booking
+                                                    </span>
+                                                    <span className="text-blue-700 font-bold">Not charged again</span>
+                                                </div>
+                                            )}
+
+                                            {/* Conditional Diagnostic Fee Disclosure during Estimate Review */}
+                                            {isWaitingForBillApproval && (
+                                                <div className={`mt-3 rounded-xl p-3.5 border text-xs space-y-1.5 ${
+                                                    order?.charges?.diagnostic?.performed && (order?.charges?.diagnostic?.fee ?? 0) > 0
+                                                        ? 'bg-indigo-50/70 border-indigo-200 text-indigo-950'
+                                                        : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                                                }`}>
+                                                    <div className="flex items-center justify-between font-bold">
+                                                        <span>
+                                                            {order?.charges?.diagnostic?.performed && (order?.charges?.diagnostic?.fee ?? 0) > 0
+                                                                ? 'Diagnostic Fee (Applies ONLY if you decline)'
+                                                                : 'Inspection Only — No Diagnostic Fee'}
+                                                        </span>
+                                                        <span className="text-sm font-extrabold">
+                                                            ₹{order?.charges?.diagnostic?.performed ? Number(order.charges.diagnostic.fee || 0).toLocaleString() : '0'}
+                                                        </span>
+                                                    </div>
+                                                    {order?.charges?.diagnostic?.performed && order.charges.diagnostic.description && (
+                                                        <p className="text-[11px] text-indigo-900">
+                                                            <strong>Diagnostic work recorded:</strong> {order.charges.diagnostic.description}
+                                                        </p>
+                                                    )}
+                                                    <p className="text-[11px] opacity-85">
+                                                        {order?.charges?.diagnostic?.performed && (order?.charges?.diagnostic?.fee ?? 0) > 0
+                                                            ? `If you Approve, repair continues for ₹${totalBillAmount.toLocaleString()} with no separate diagnostic fee. If you Decline, ₹${Number(order.charges.diagnostic.fee || 0).toLocaleString()} is payable to close the order.`
+                                                            : 'No detailed troubleshooting was performed. If you Decline this estimate, ₹0 diagnostic fee will be charged and the order closes immediately.'}
+                                                    </p>
+                                                </div>
+                                            )}
+
                                             {isWaitingForPayment && paymentFailure?.hasFailed && (
                                                 <div className="mt-4 pt-3 border-t border-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-red-50/80 p-3.5 rounded-xl border border-red-200">
                                                     <div className="flex items-center gap-2.5 text-xs text-red-800">
@@ -1380,14 +1636,30 @@ const ServiceRequestDetailPage = () => {
                                     {isClosedWithoutRepair && (
                                         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 shadow-2xs flex items-start gap-3">
                                             <XCircle className="text-rose-600 shrink-0 mt-0.5" size={20} />
-                                            <div>
-                                                <h4 className="text-sm font-bold text-rose-900">Repair Estimate Declined</h4>
+                                            <div className="space-y-1">
+                                                <h4 className="text-sm font-bold text-rose-900">Order Closed Without Repair</h4>
                                                 <p className="text-xs text-rose-700 mt-0.5">
                                                     You declined the updated repair estimate. This service order has been closed without repair.
                                                     {order?.repairEstimate?.rejectionReason && (
                                                         <span className="block italic mt-1 font-medium">Reason: "{order.repairEstimate.rejectionReason}"</span>
                                                     )}
                                                 </p>
+                                                <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-semibold">
+                                                    {order?.charges?.diagnostic?.performed && (order?.charges?.diagnostic?.fee ?? 0) > 0 ? (
+                                                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                                            Diagnostic Fee Paid: ₹{order.charges.diagnostic.fee.toLocaleString()}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="px-2.5 py-0.5 rounded-full bg-white border border-rose-200 text-rose-800">
+                                                            Inspection Only — No Diagnostic Fee Charged (₹0)
+                                                        </span>
+                                                    )}
+                                                    {order?.charges?.travel?.applicable && order.charges.travel.paymentStatus === 'PAID' && (
+                                                        <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                                                            Onsite Travel Fee Paid at Booking: ₹{order.charges.travel.amount.toLocaleString()}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     )}
@@ -1611,7 +1883,7 @@ const ServiceRequestDetailPage = () => {
                                                                 </div>
                                                             </div>
 
-                                                            {/* Right: Estimated Total & Accept Action */}
+                                                            {/* Right: Estimated Total, Travel Fee & Accept Action */}
                                                             <div className="flex flex-col items-end shrink-0">
                                                                 <div className="flex items-baseline gap-1.5 sm:gap-2">
                                                                     <span className="text-xs sm:text-sm text-gray-500 font-medium">
@@ -1621,6 +1893,11 @@ const ServiceRequestDetailPage = () => {
                                                                         ₹{quote.estimatedTotal?.toLocaleString()}
                                                                     </span>
                                                                 </div>
+                                                                {isOnsiteRequest && (quote.providerId?.travelFee ?? 0) > 0 && (
+                                                                    <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full mt-1 border border-blue-100">
+                                                                        + ₹{Number(quote.providerId.travelFee).toLocaleString()} Onsite Travel Fee
+                                                                    </span>
+                                                                )}
 
                                                                 {/* Status or Accept Button */}
                                                                 <div className="mt-2">
@@ -1749,71 +2026,138 @@ const ServiceRequestDetailPage = () => {
                 onClose={() => setIsAcceptModalOpen(false)}
                 title="Accept Quote & Confirm Order"
             >
-                <div className="flex flex-col gap-4">
-                    <div className="flex items-start gap-4 bg-blue-50 text-blue-900 p-4 rounded-xl">
-                        <CheckCircle size={24} className="shrink-0 text-blue-600 mt-0.5" />
-                        <div className="text-sm">
-                            <p className="font-bold text-gray-900 mb-1">
-                                Accept quote from {selectedQuote?.providerId?.businessName || 'this technician'}?
-                            </p>
-                            <p className="text-gray-600 leading-relaxed">
-                                Accepting this quote will confirm your service order for <span className="font-bold text-gray-900">₹{selectedQuote?.estimatedTotal?.toLocaleString()}</span>. Other quotes will be automatically declined.
-                            </p>
-                        </div>
-                    </div>
+                {(() => {
+                    const selectedTravelFee =
+                        isOnsiteRequest && selectedQuote?.providerId?.offersOnsite
+                            ? Number(selectedQuote.providerId.travelFee || 0)
+                            : 0;
+                    const requiresTravelPay = isOnsiteRequest && selectedTravelFee > 0;
+                    const walletBalance = customerWallet?.balance ?? 0;
 
-                    <div className="space-y-3 bg-gray-50/80 p-3.5 rounded-xl border border-gray-200/60">
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-600 mb-1">Appointment Date</label>
-                            <input
-                                type="date"
-                                value={appointmentDate}
-                                onChange={(e) => setAppointmentDate(e.target.value)}
-                                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-600 mb-1">Preferred Time Slot</label>
-                            <select
-                                value={timeSlot}
-                                onChange={(e) => setTimeSlot(e.target.value)}
-                                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none"
-                            >
-                                <option value="09:00 AM - 11:00 AM">09:00 AM - 11:00 AM</option>
-                                <option value="11:00 AM - 01:00 PM">11:00 AM - 01:00 PM</option>
-                                <option value="02:00 PM - 04:00 PM">02:00 PM - 04:00 PM</option>
-                                <option value="04:00 PM - 06:00 PM">04:00 PM - 06:00 PM</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-gray-600 mb-1">Access / Service Instructions (Optional)</label>
-                            <input
-                                type="text"
-                                value={accessInstructions}
-                                onChange={(e) => setAccessInstructions(e.target.value)}
-                                placeholder="E.g. Call before arrival, ring doorbell #2"
-                                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none"
-                            />
-                        </div>
-                    </div>
+                    return (
+                        <div className="flex flex-col gap-4">
+                            <div className="flex items-start gap-4 bg-blue-50 text-blue-900 p-4 rounded-xl">
+                                <CheckCircle size={24} className="shrink-0 text-blue-600 mt-0.5" />
+                                <div className="text-sm">
+                                    <p className="font-bold text-gray-900 mb-1">
+                                        Accept quote from {selectedQuote?.providerId?.businessName || 'this technician'}?
+                                    </p>
+                                    <p className="text-gray-600 leading-relaxed">
+                                        Estimated repair quote is <span className="font-bold text-gray-900">₹{selectedQuote?.estimatedTotal?.toLocaleString()}</span> (paid after repair completion). Other quotes will be automatically declined.
+                                    </p>
+                                </div>
+                            </div>
 
-                    <div className="flex justify-end gap-3 mt-3">
-                        <button
-                            onClick={() => setIsAcceptModalOpen(false)}
-                            className="px-5 py-2.5 rounded-xl font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors cursor-pointer text-sm"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            onClick={executeAcceptQuote}
-                            disabled={isAccepting}
-                            className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 cursor-pointer text-sm"
-                        >
-                            {isAccepting ? <RefreshCw size={16} className="animate-spin" /> : <CheckCircle size={16} />}
-                            Confirm Order
-                        </button>
-                    </div>
-                </div>
+                            {requiresTravelPay && (
+                                <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-3.5 space-y-2 text-xs">
+                                    <div className="font-bold text-amber-950 flex items-center justify-between">
+                                        <span>Booking Charges ({request.serviceMode || 'ONSITE'})</span>
+                                        <span className="text-sm font-black text-amber-900">
+                                            Payable Now: ₹{selectedTravelFee.toLocaleString()}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between text-amber-900">
+                                        <span>Provider Onsite Travel Fee:</span>
+                                        <span className="font-semibold">₹{selectedTravelFee.toLocaleString()}</span>
+                                    </div>
+                                    <div className="flex justify-between text-amber-800">
+                                        <span>Estimated Repair Quote (payable later):</span>
+                                        <span>₹{selectedQuote?.estimatedTotal?.toLocaleString()}</span>
+                                    </div>
+                                    <div className="pt-2 border-t border-amber-200/80 space-y-1.5">
+                                        <label className="block text-[11px] font-bold text-amber-950">
+                                            Select Payment Method for Travel Fee
+                                        </label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => setBookingPaymentMethod('ONLINE')}
+                                                className={`p-2 rounded-lg border text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 ${
+                                                    bookingPaymentMethod === 'ONLINE'
+                                                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                                                        : 'border-amber-200 bg-white text-gray-700'
+                                                }`}
+                                            >
+                                                <CreditCard size={14} /> Razorpay / UPI
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setBookingPaymentMethod('WALLET')}
+                                                className={`p-2 rounded-lg border text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 ${
+                                                    bookingPaymentMethod === 'WALLET'
+                                                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                                                        : 'border-amber-200 bg-white text-gray-700'
+                                                }`}
+                                            >
+                                                <Wallet size={14} /> Wallet (₹{walletBalance.toFixed(0)})
+                                            </button>
+                                        </div>
+                                        {bookingPaymentMethod === 'WALLET' && walletBalance < selectedTravelFee && (
+                                            <p className="text-[11px] text-rose-700 font-semibold">
+                                                Insufficient wallet balance (shortfall: ₹{(selectedTravelFee - walletBalance).toFixed(2)}). Use Razorpay or top up your wallet.
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="space-y-3 bg-gray-50/80 p-3.5 rounded-xl border border-gray-200/60">
+                                <div>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Appointment Date</label>
+                                    <input
+                                        type="date"
+                                        value={appointmentDate}
+                                        onChange={(e) => setAppointmentDate(e.target.value)}
+                                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Preferred Time Slot</label>
+                                    <select
+                                        value={timeSlot}
+                                        onChange={(e) => setTimeSlot(e.target.value)}
+                                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none"
+                                    >
+                                        <option value="09:00 AM - 11:00 AM">09:00 AM - 11:00 AM</option>
+                                        <option value="11:00 AM - 01:00 PM">11:00 AM - 01:00 PM</option>
+                                        <option value="02:00 PM - 04:00 PM">02:00 PM - 04:00 PM</option>
+                                        <option value="04:00 PM - 06:00 PM">04:00 PM - 06:00 PM</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Access / Service Instructions (Optional)</label>
+                                    <input
+                                        type="text"
+                                        value={accessInstructions}
+                                        onChange={(e) => setAccessInstructions(e.target.value)}
+                                        placeholder="E.g. Call before arrival, ring doorbell #2"
+                                        className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs outline-none"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex justify-end gap-3 mt-3">
+                                <button
+                                    onClick={() => setIsAcceptModalOpen(false)}
+                                    className="px-5 py-2.5 rounded-xl font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors cursor-pointer text-sm"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={executeAcceptQuote}
+                                    disabled={
+                                        isAccepting ||
+                                        (requiresTravelPay && bookingPaymentMethod === 'WALLET' && walletBalance < selectedTravelFee)
+                                    }
+                                    className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-50 cursor-pointer text-sm"
+                                >
+                                    {isAccepting ? <RefreshCw size={16} className="animate-spin" /> : <CheckCircle size={16} />}
+                                    {requiresTravelPay ? `Pay ₹${selectedTravelFee.toLocaleString()} & Confirm` : 'Confirm Order'}
+                                </button>
+                            </div>
+                        </div>
+                    );
+                })()}
             </Modal>
 
             {/* Decline Estimate Modal */}
@@ -1827,9 +2171,15 @@ const ServiceRequestDetailPage = () => {
                         <AlertCircle size={24} className="shrink-0 text-red-600 mt-0.5" />
                         <div className="text-sm">
                             <p className="font-bold text-gray-900 mb-1">Decline the updated repair estimate?</p>
-                            <p className="text-gray-600 leading-relaxed">
-                                If declined, the repair will be closed without repair. Only the standard inspection/diagnosis fee (if applicable) will apply per policy.
-                            </p>
+                            {order?.charges?.diagnostic?.performed && (order?.charges?.diagnostic?.fee ?? 0) > 0 ? (
+                                <p className="text-gray-700 leading-relaxed">
+                                    Because detailed diagnostic work was performed, declining this estimate requires paying the snapshotted diagnostic fee of <span className="font-bold text-gray-900">₹{order.charges.diagnostic.fee.toLocaleString()}</span> before the order closes.
+                                </p>
+                            ) : (
+                                <p className="text-gray-700 leading-relaxed">
+                                    No detailed diagnostic work was performed (inspection only). No diagnostic fee applies (₹0) and the order will close immediately.
+                                </p>
+                            )}
                         </div>
                     </div>
 

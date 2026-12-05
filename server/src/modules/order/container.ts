@@ -14,18 +14,20 @@ import { createOrderRoutes } from "./presentation/order.routes";
 import { authMiddleware } from "../auth/container";
 import { QuoteRepository } from "../quote/infrastructure/database/repositories/QuoteRepository";
 import { ServiceRequestRepository } from "../service-request/infrastructure/database/repositories/ServiceRequestRepository";
+import { providerRepository } from "../provider/container";
+import { categoryRepository } from "../category/container";
 import { eventBus } from "../../shared/events";
 
 const orderRepository = new OrderRepository();
 const quoteRepository = new QuoteRepository();
 const serviceRequestRepository = new ServiceRequestRepository();
 
-const createOrderUseCase = new CreateOrderUseCase(orderRepository, quoteRepository, serviceRequestRepository, eventBus);
+const createOrderUseCase = new CreateOrderUseCase(orderRepository, quoteRepository, serviceRequestRepository, eventBus, providerRepository);
 const getOrderUseCase = new GetOrderUseCase(orderRepository);
-const submitDiagnosisUseCase = new SubmitDiagnosisUseCase(orderRepository, eventBus);
-const submitRepairEstimateUseCase = new SubmitRepairEstimateUseCase(orderRepository, eventBus);
+const submitDiagnosisUseCase = new SubmitDiagnosisUseCase(orderRepository, eventBus, providerRepository);
+const submitRepairEstimateUseCase = new SubmitRepairEstimateUseCase(orderRepository, eventBus, providerRepository, categoryRepository);
 const customerEstimateDecisionUseCase = new CustomerEstimateDecisionUseCase(orderRepository, serviceRequestRepository, eventBus);
-const completeRepairUseCase = new CompleteRepairUseCase(orderRepository, eventBus);
+const completeRepairUseCase = new CompleteRepairUseCase(orderRepository, eventBus, providerRepository);
 const processOrderPaymentUseCase = new ProcessOrderPaymentUseCase(orderRepository, serviceRequestRepository, eventBus);
 const submitOrderReviewUseCase = new SubmitOrderReviewUseCase(orderRepository, eventBus);
 const getProviderReviewsUseCase = new GetProviderReviewsUseCase(orderRepository);

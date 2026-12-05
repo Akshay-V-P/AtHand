@@ -1,4 +1,4 @@
-export type PaymentPurpose = 'ORDER_PAYMENT' | 'WALLET_TOPUP';
+export type PaymentPurpose = 'ORDER_PAYMENT' | 'WALLET_TOPUP' | 'TRAVEL_FEE' | 'DIAGNOSTIC_FEE';
 
 export interface InitiatePaymentRequest {
     purpose: PaymentPurpose;

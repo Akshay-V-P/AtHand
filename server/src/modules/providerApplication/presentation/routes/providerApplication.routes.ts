@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { PROV_APP_ROUTES } from "../constants/routeConstants";
 import { ProvAppController, ProvAppMiddlewares } from "../../container";
+import { authMiddleware } from "../../../auth/container";
 
 export function createProviderApplicationRoute(controllers:ProvAppController, middlewares:ProvAppMiddlewares): Router {
     const router = Router()
@@ -13,7 +14,7 @@ export function createProviderApplicationRoute(controllers:ProvAppController, mi
     router.get(PROV_APP_ROUTES.GET_PROVIDER, controllers.getProviderController.getProvider)
     router.get(PROV_APP_ROUTES.GET_CATEGORIES, controllers.getAllCategoriesController.getAllCategories)
     router.post(PROV_APP_ROUTES.GET_DISPLAY_URL, controllers.getDisplayImageUrlController.getDisplayUrl)
-    router.patch(PROV_APP_ROUTES.UPDATE_PROVIDER, controllers.updateProviderController.updateProvider)
+    router.patch(PROV_APP_ROUTES.UPDATE_PROVIDER, authMiddleware.execute, controllers.updateProviderController.updateProvider)
 
     return router
 }

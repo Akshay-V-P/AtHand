@@ -68,6 +68,9 @@ export interface PublicProviderProfileDTO {
         availability: ProviderAvailability;
         avgResponseTime: string;
         profilePhotoUrl: string | null;
+        offersOnsite: boolean;
+        travelFee: number;
+        defaultDiagnosticFee: number;
     };
     services: PublicProviderServiceItemDTO[];
     reviews: ProviderReviewItemDTO[];

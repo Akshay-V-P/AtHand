@@ -4,9 +4,12 @@ export enum PlatformCommissionStatus {
     PARTIALLY_REFUNDED = 'PARTIALLY_REFUNDED',
 }
 
+export type CommissionChargeType = 'ORDER_PAYMENT' | 'TRAVEL_FEE' | 'DIAGNOSTIC_FEE';
+
 export interface PlatformCommissionLedger {
     id?: string;
     orderId: string;
+    chargeType?: CommissionChargeType;
     paymentId?: string;
     providerId: string;
     providerUserId: string;

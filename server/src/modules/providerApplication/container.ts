@@ -46,7 +46,7 @@ const createUploadUrlUsecase = new CreateFileUploadUrlUsecase(s3UploadUrlService
 const getProviderDraftUsecase = new GetProvierDraftDetailsUsecase(providerRepository, providerDraftRepository)
 const getProviderUsecase = new GetProviderUsecase(providerRepository)
 const getDisplayImageUrlUsecase = new GetImageDisplayUrlUsecase(s3UploadUrlService)
-const updateProviderUsecase = new UpdateProviderUsecase(providerRepository)
+const updateProviderUsecase = new UpdateProviderUsecase(providerRepository, categoryRepository)
 const getAllCategoriesUsecase = new GetAllCategoriesUsecase(categoryRepository)
 
 

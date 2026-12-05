@@ -142,10 +142,23 @@ export class OrderController {
             const providerUserId = req.user?.id;
             if (!providerUserId) throw new AppError("Unauthorized", HttpStatus.UNAUTHORIZED);
 
-            const { items, laborCost, partsCost, otherCharges, totalAmount, estimatedRepairTime, warranty, notes, updatedIssues } = req.body;
+            const {
+                items,
+                laborCost,
+                partsCost,
+                otherCharges,
+                totalAmount,
+                estimatedRepairTime,
+                warranty,
+                notes,
+                updatedIssues,
+                diagnosticPerformed,
+                diagnosticFee,
+                diagnosticWorkDescription,
+            } = req.body;
 
-            if (!items || !Array.isArray(items) || items.length === 0) {
-                throw new AppError("Itemized estimate items are required", HttpStatus.BAD_REQUEST);
+            if (items !== undefined && !Array.isArray(items)) {
+                throw new AppError("Itemized estimate items must be an array", HttpStatus.BAD_REQUEST);
             }
             if (totalAmount === undefined || totalAmount === null) {
                 throw new AppError("Total amount is required", HttpStatus.BAD_REQUEST);
@@ -154,7 +167,7 @@ export class OrderController {
             const order = await this.submitRepairEstimateUseCase.execute({
                 orderId: req.params.id as string,
                 providerUserId,
-                items,
+                items: Array.isArray(items) ? items : [],
                 laborCost: Number(laborCost) || 0,
                 partsCost: Number(partsCost) || 0,
                 otherCharges: Number(otherCharges) || 0,
@@ -162,7 +175,10 @@ export class OrderController {
                 estimatedRepairTime,
                 warranty,
                 notes,
-                updatedIssues
+                updatedIssues,
+                diagnosticPerformed: Boolean(diagnosticPerformed),
+                diagnosticFee: diagnosticFee !== undefined && diagnosticFee !== null ? Number(diagnosticFee) : undefined,
+                diagnosticWorkDescription,
             });
 
             ResponseHandler.success(res, HttpStatus.OK, "Repair estimate submitted successfully", order);

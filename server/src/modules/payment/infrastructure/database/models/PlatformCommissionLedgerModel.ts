@@ -3,6 +3,7 @@ import { PlatformCommissionStatus } from "../../../domain/entities/PlatformCommi
 
 export interface IPlatformCommissionLedgerDocument extends Document {
     orderId: mongoose.Types.ObjectId;
+    chargeType: 'ORDER_PAYMENT' | 'TRAVEL_FEE' | 'DIAGNOSTIC_FEE';
     paymentId?: mongoose.Types.ObjectId;
     providerId: mongoose.Types.ObjectId;
     providerUserId: mongoose.Types.ObjectId;
@@ -33,7 +34,13 @@ const PlatformCommissionLedgerSchema = new Schema<IPlatformCommissionLedgerDocum
             type: Schema.Types.ObjectId,
             ref: "Order",
             required: true,
-            unique: true,
+            index: true,
+        },
+        chargeType: {
+            type: String,
+            enum: ["ORDER_PAYMENT", "TRAVEL_FEE", "DIAGNOSTIC_FEE"],
+            default: "ORDER_PAYMENT",
+            required: true,
             index: true,
         },
         paymentId: {
@@ -139,6 +146,7 @@ const PlatformCommissionLedgerSchema = new Schema<IPlatformCommissionLedgerDocum
     }
 );
 
+PlatformCommissionLedgerSchema.index({ orderId: 1, chargeType: 1 }, { unique: true });
 PlatformCommissionLedgerSchema.index({ createdAt: -1 });
 PlatformCommissionLedgerSchema.index({ providerId: 1, createdAt: -1 });
 PlatformCommissionLedgerSchema.index({ categoryId: 1, createdAt: -1 });
