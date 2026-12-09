@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import DocumentCard from "@/features/admin/components/DocumentCard";
 import type { IDocumentDetails } from "@/shared/types/IDocumentDetails";
 import { adminServices } from '../services/adminServices';

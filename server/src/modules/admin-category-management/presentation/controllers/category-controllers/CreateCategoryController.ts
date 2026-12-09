@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from "express";
-import { CreateCategoryUsecase } from "../../../../category/application/usecases/CreateCategoryUsecase";
 import { IUsecase } from "../../../../../shared/application/interfaces/IUsecase";
 import { CreateCategoryDTO } from "../../../../category/application/dtos/CreateCategoryDTO";
 import { Category } from "../../../../category/domain/entities/Category";

@@ -1,4 +1,3 @@
-import React from "react";
 import type { Category } from "@/shared/entities/Category";
 
 interface CategoryCardProps {
@@ -18,10 +17,8 @@ const CategoryCard = ({
 
     const {
         name,
-        badge,
         subCategoryCount,
         activeProvidersCount,
-        icon,
         status,
     } = category;
 

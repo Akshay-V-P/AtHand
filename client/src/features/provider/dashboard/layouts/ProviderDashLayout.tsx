@@ -1,5 +1,4 @@
 // components/Layout.jsx
-import React from 'react';
 import Navbar from "@/features/provider/dashboard/components/ProviderNavbar";
 import { Outlet } from 'react-router-dom';
 import Sidebar from "@/features/provider/dashboard/components/ProviderSidebar";

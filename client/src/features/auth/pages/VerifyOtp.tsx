@@ -1,11 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { InputField } from "@/shared/components/InputField"
 import { Button } from "@/shared/components/Button"
 import { authService } from '../services/authService'
 import { useForm } from 'react-hook-form';
 import { verifyOtpSchema, type VerifyOtpFormData } from '../validation/verifyOtpSchema';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { VerifyOtpDto } from '../dtos/VerifyOtpDto';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 

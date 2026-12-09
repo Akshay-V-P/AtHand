@@ -1,7 +1,6 @@
 import { providerApplicationApi } from "../api/providerApplicationApi";
 import type { BusinessDetailsDTO } from "../dtos/BusinessDetailsDTO";
 import type { DocumentUploadDTO } from "../dtos/DocumentUploadDTO";
-import type { PresignedDisplayUrlDTO } from "../dtos/PresignedUrlDTO";
 import type { IProviderUpdateData } from "../dtos/UpdateProviderDTO";
 
 export const apiService = {

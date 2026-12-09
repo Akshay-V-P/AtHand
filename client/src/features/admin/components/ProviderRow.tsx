@@ -1,7 +1,31 @@
 import { NavLink } from "react-router-dom";
-import StatusBadge from "./StatusBadge";
+import StatusBadge, { type StatusBadgeStatus } from "./StatusBadge";
 
-const ProviderRow = ({ initials, name, id, category, location, status, rating, earnings, actionType }) => (
+export type ProviderRowActionType = "ban" | "approve" | "unblock";
+
+interface ProviderRowProps {
+  initials: string;
+  name: string;
+  id: string;
+  category: string;
+  location: string;
+  status: StatusBadgeStatus;
+  rating: number | string;
+  earnings: string | number;
+  actionType: ProviderRowActionType;
+}
+
+const ProviderRow = ({
+  initials,
+  name,
+  id,
+  category,
+  location,
+  status,
+  rating,
+  earnings,
+  actionType,
+}: ProviderRowProps) => (
   <tr className="hover:bg-gray-50 border-b border-gray-100 last:border-0 transition-colors">
     <td className="px-6 py-4 whitespace-nowrap">
       <div className="flex items-center">

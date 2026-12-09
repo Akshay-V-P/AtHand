@@ -1,6 +1,5 @@
 
 import { IUsecase } from "../../../../shared/application/interfaces/IUsecase";
-import { BadRequestError } from "../../../../shared/errors/BadRequestError";
 import { IDocuments, ProviderDraft } from "../../../provider/domain/entities/ProviderDraft";
 import { IProviderDocumentRepository } from "../../../provider/domain/repositories/IProviderDocumentRepository";
 import { IProviderDraftRepository } from "../../../provider/domain/repositories/IProviderDraftRepository";
@@ -39,7 +38,6 @@ export class UploadBusinessDetailsDraftUsecase implements IUsecase<BusinessDetai
         }
         console.log("document is this :",data.documents)
 
-        const updateData = {...data, documents}
         return this.providerDraftRepo.update(data.userId, data)
         
     }

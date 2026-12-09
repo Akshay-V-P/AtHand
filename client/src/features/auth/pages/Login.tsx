@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { Divider } from "@/shared/components/Divider";
 import { Button } from "@/shared/components/Button";
 import { InputField } from "@/shared/components/InputField";

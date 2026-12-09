@@ -11,7 +11,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "generate": "node cli/index.mjs",
-    "g": "node cli/index.mjs"
+    "g": "node cli/index.mjs",
+    "seed:admin": "node dist/scripts/seedAdmin.js"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

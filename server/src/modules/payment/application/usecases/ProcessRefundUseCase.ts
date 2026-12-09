@@ -125,11 +125,8 @@ export class ProcessRefundUseCase {
             const ledger = await this.commissionLedgerRepository.findByOrderId(payment.referenceId);
             if (ledger && ledger.id) {
                 const refundRatio = refundAmount / payment.amount;
-                const grossPaise = Math.round(ledger.grossAmount * 100);
-                const commissionPaise = Math.round(ledger.commissionAmount * 100);
                 const providerEarningsPaise = Math.round(ledger.providerEarnings * 100);
 
-                const commissionReversalPaise = Math.round(commissionPaise * refundRatio);
                 const providerDebitPaise = Math.round(providerEarningsPaise * refundRatio);
                 const providerDebit = providerDebitPaise / 100;
 

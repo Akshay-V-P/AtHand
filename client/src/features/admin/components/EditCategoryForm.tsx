@@ -2,23 +2,24 @@ import React, { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { editCategorySchema, type EditCategoryFormData } from "@/features/admin/validation/EditCategorySchema";
+import type { Category } from "@/shared/entities/Category";
 
-
-
-interface Category {
-  id: string;
-  name: string;
+type EditableCategory = Pick<
+  Category,
+  | "id"
+  | "name"
+  | "commissionPercentage"
+  | "slug"
+  | "minTravelFee"
+  | "maxTravelFee"
+  | "minDiagnosticFee"
+  | "maxDiagnosticFee"
+> & {
   description?: string | null;
-  slug: string;
-  commissionPercentage: number;
-  minTravelFee?: number;
-  maxTravelFee?: number;
-  minDiagnosticFee?: number;
-  maxDiagnosticFee?: number;
-}
+};
 
 interface EditCategoryFormProps {
-  category: Category;
+  category: EditableCategory;
   onClose: () => void;
   onSubmit: (data: EditCategoryFormData) => Promise<void>;
 }
@@ -41,7 +42,7 @@ export const EditCategoryForm: React.FC<EditCategoryFormProps> = ({
     reset({
       categoryName: category.name,
       description: category.description ?? "",
-      slug: category.slug,
+      slug: category.slug ?? "",
       commissionPercentage: category.commissionPercentage,
       minTravelFee: category.minTravelFee ?? 0,
       maxTravelFee: category.maxTravelFee ?? 5000,

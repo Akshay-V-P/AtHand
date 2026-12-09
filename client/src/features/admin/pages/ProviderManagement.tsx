@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Search, SlidersHorizontal, ArrowUpDown } from 'lucide-react'
 import ProviderRow from "@/features/admin/components/ProviderRow"
-import FilterSelect from "@/features/admin/components/FilterSelect"
 import { adminServices } from '../services/adminServices'
 
 interface FetchProviderResponse {
@@ -25,7 +24,6 @@ const ProviderManagement = () => {
   const [statusFilter, setStatusFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [sortOption, setSortOption] = useState("");
-  const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<{ id: string, name: string }[]>([]);
 
   // fetch provider function
@@ -37,8 +35,6 @@ const ProviderManagement = () => {
     sortVal = sortOption
   ) => {
     try {
-      setLoading(true);
-
       let sort;
       let sortOrder;
       if (sortVal) {
@@ -60,8 +56,6 @@ const ProviderManagement = () => {
       setProviderData(response.data.data);
     } catch (error) {
       console.log(error);
-    } finally {
-      setLoading(false);
     }
   };
 

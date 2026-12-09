@@ -70,13 +70,13 @@ export default function EditService() {
                                     s.media.map((key: string) => resolveDisplayUrl(key))
                                 );
                                 setExistingMediaPreviews(displayUrls);
-                            } catch (err) {
+                            } catch {
                                 console.error("Failed to fetch display urls for existing images");
                             }
                         }
                     }
                 }
-            } catch (error) {
+            } catch {
                 toast.error("Failed to load necessary data");
             } finally {
                 setIsLoading(false);

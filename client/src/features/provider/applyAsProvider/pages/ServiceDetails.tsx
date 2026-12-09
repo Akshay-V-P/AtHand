@@ -1,5 +1,4 @@
-import { Car, ListPlus, MonitorSmartphone, Network, Settings, Snowflake, Wrench } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import ServiceCard from "@/features/provider/applyAsProvider/components/ServiceCard";
 import ProgressBar from "@/features/provider/applyAsProvider/components/ProgressBar";
 import { Button } from "@/shared/components/Button";

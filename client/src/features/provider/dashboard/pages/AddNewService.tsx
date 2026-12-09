@@ -41,7 +41,7 @@ export default function AddNewService() {
                         setFormData(prev => ({ ...prev, categoryId: response.data[0].id }));
                     }
                 }
-            } catch (error) {
+            } catch {
                 toast.error("Failed to load categories");
             }
         };

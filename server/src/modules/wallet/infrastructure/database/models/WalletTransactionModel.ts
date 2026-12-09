@@ -1,5 +1,5 @@
 
-import { InferSchemaType, Schema, model, Types } from "mongoose";
+import { InferSchemaType, Schema, model } from "mongoose";
 import { WalletTransaction, WalletTransactionCategory, WalletTransactionReferenceType, WalletTransactionStatus, WalletTransactionType } from "../../../domain/entities/WalletTransaction";
 
 

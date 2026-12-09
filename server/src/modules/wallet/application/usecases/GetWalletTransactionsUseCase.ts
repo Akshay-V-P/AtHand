@@ -1,6 +1,5 @@
 import { isValidObjectId } from "mongoose";
 import { BadRequestError } from "../../../../shared/errors/BadRequestError";
-import { NotFoundError } from "../../../../shared/errors/NotFoundError";
 import { UnauthorizedError } from "../../../../shared/errors/UnauthorizedError";
 import { PaginatedResult } from "../../../../shared/application/dtos/PaginatedResultDTO";
 import { UserRole } from "../../../auth/domain/enum/UserRole";

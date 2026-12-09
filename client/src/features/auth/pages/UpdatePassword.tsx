@@ -1,4 +1,3 @@
-import React from 'react'
 import { InputField } from "@/shared/components/InputField"
 import { Button } from "@/shared/components/Button"
 import { updatePasswordSchema, type UpdateFormData } from '../validation/updatePasswordSchema'
@@ -17,7 +16,7 @@ const UpdatePassword = () => {
         resolver: zodResolver(updatePasswordSchema),
         mode:'onSubmit'
     })
-    const { user, isAuthenticated } = useAppSelector((state) => state.auth)
+    const { user } = useAppSelector((state) => state.auth)
     const navigate = useNavigate()
 
     const onSubmit = async (data:UpdateFormData) => {

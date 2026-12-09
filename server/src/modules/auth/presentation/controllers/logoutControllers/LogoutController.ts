@@ -4,7 +4,6 @@ import { IUsecase } from "../../../../../shared/application/interfaces/IUsecase"
 import { ResponseHandler } from "../../../../../shared/presentation/ResponseHandler"
 import { HttpStatus } from "../../../../../shared/enums/HttpStatus"
 import { AUTH_MESSAGES } from "../../constants/authMessage"
-import { AuthClient } from "google-auth-library"
 import { AuthContext } from "../../../domain/enum/AuthContext"
 
 export class LogoutController{

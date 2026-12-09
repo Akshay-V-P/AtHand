@@ -1,5 +1,4 @@
 import { BookOpen, Check, CheckCircle2, Clock, HeadphonesIcon, Hourglass, Search } from 'lucide-react'
-import React from 'react'
 import { useAppSelector } from '../../../../hooks/storeHook'
 import { Link } from 'react-router-dom'
 

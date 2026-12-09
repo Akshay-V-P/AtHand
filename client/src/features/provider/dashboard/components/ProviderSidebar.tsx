@@ -1,6 +1,6 @@
 // components/Sidebar.jsx
 import { logout } from '@/features/auth/store/authSlice';
-import { LayoutDashboard, Inbox, Wrench, Briefcase, Star, DollarSign, User, LifeBuoy, HelpCircle, LogOut } from 'lucide-react';
+import { LayoutDashboard, Inbox, Wrench, Briefcase, Star, DollarSign, User, LifeBuoy, LogOut } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { NavLink } from 'react-router-dom';
 import { clearProvider } from '../../store/providerSlice';
@@ -9,7 +9,6 @@ import { accountServices } from '@/features/customer/account/services/accountSer
 import toast from 'react-hot-toast';
 import { Modal } from '@/shared/components/Modal';
 import { useState } from 'react';
-import SidebarItem from '../../applyAsProvider/components/SideBarItem';
 
 export default function Sidebar() {
   const menuItems = [

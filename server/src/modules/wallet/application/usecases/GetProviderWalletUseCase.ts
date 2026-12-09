@@ -24,7 +24,6 @@ export class GetProviderWalletUseCase {
     }
 
     // Role check: must possess PROVIDER role or ADMIN
-    const isProviderRole = roles?.includes(UserRole.PROVIDER);
     const isAdmin = roles?.includes(UserRole.ADMIN);
 
     const provider = await this.providerRepository.findByUserId(userId);

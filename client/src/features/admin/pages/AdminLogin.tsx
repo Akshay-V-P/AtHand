@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import { InputField } from "@/shared/components/InputField"
 import { Form } from "@/shared/components/Form"
 import { useForm } from 'react-hook-form'

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { InputField } from "@/shared/components/InputField";
 import InfoCard from "@/features/provider/applyAsProvider/components/InfoCard";
 import { Locate, Shield, Zap } from "lucide-react";
@@ -16,10 +16,8 @@ import toast from "react-hot-toast";
 import { apiService } from "../services/apiService";
 import type { BusinessDetailsDTO } from "../dtos/BusinessDetailsDTO";
 import { useNavigate } from "react-router-dom";
-import { setProvider } from "@/features/provider/store/providerSlice";
 
 const CreateAccount = () => {
-    const location = useAppSelector((state) => state.providerApplication.locationDetails)
     const providerDraft = useAppSelector((state) => state.providerApplication)
     
     const navigate = useNavigate()
@@ -27,11 +25,9 @@ const CreateAccount = () => {
     const user = useAppSelector((state)=>state.auth.user)
     const [latitude, setLatitude] = useState<number | null>(null)
     const [longitude, setLongitude] = useState<number | null>(null)
-    const { register, handleSubmit,reset,setValue, formState: { errors, isSubmitting } } = useForm<BusinessDetailsFormData>({
+    const { register, handleSubmit,reset,setValue, formState: { errors } } = useForm<BusinessDetailsFormData>({
         resolver: zodResolver(businessDetailsSchema),
     })
-
-    const isInitialized = useRef<boolean>(false)
 
     
 
@@ -71,7 +67,6 @@ const CreateAccount = () => {
 
         setLatitude(providerDraft.locationDetails?.coordinates.coordinates[1]!)
         setLongitude(providerDraft.locationDetails?.coordinates.coordinates[0]!)
-        isInitialized.current = true
 
     },[providerDraft.businessDetails])
 
@@ -110,7 +105,7 @@ const CreateAccount = () => {
             dispatch(setBusinessDetails({ userId, ...businessDetails }))
             dispatch(setLocationDetails(locationDetails))
 
-            const draft = await apiService.updateDraft({userId, businessDetails, locationDetails } as BusinessDetailsDTO)
+            await apiService.updateDraft({userId, businessDetails, locationDetails } as BusinessDetailsDTO)
             navigate("/apply-provider/service")
         } catch (error:any) {
             console.log(error.message)

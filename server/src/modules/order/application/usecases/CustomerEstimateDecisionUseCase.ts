@@ -72,7 +72,7 @@ export class CustomerEstimateDecisionUseCase {
                     await this.serviceRequestRepository.update(requestId, {
                         status: ServiceRequestStatus.IN_PROGRESS
                     });
-                } catch (e) {
+                } catch {
                     
                 }
             }

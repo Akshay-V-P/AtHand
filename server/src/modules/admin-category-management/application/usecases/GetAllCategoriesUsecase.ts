@@ -2,7 +2,6 @@ import { PaginatedResult } from "../../../../shared/application/dtos/PaginatedRe
 import { IUsecase } from "../../../../shared/application/interfaces/IUsecase";
 import { GetCategoriesDTO } from "../../../category/application/dtos/GetCategoriesDTO";
 import { ICategoryManagementRepository } from "../../../category/domain/repositories/ICategoryManagementRepository";
-import { ICategoryRepository } from "../../../category/domain/repositories/ICategoryRepository";
 import { IProviderServiceRepository } from "../../../provider-service/domain/repositories/IProviderServiceRepository";
 import { ServiceCategoryResponseDTO } from "../dtos/ServiceCategoryResponseDTO";
 

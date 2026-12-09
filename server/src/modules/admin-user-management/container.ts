@@ -1,4 +1,3 @@
-import { IUserRepository } from "../auth/domain/repositories/IUserRepository";
 import { UserRepository } from "../auth/infrastructure/database/repositories/UserRepository";
 import { BlockUserUsecase } from "./application/usecases/BlockUserUsecase";
 import { GetAllUsersUsecase } from "./application/usecases/GetAllUserUsecase";

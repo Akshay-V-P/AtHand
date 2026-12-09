@@ -1,4 +1,4 @@
-import z, { email } from "zod";
+import z from "zod";
 
 export const createProviderSchema = z.object({
     userId: z.string().min(1, {

@@ -287,7 +287,7 @@ const ServiceRequestDetailPage = () => {
                     } else {
                         setOrder(null);
                     }
-                } catch (orderErr) {
+                } catch {
                     // Order might not exist yet if request is still OPEN/QUOTING
                     setOrder(null);
                 }
