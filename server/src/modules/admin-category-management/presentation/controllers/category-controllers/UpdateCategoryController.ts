@@ -21,7 +21,8 @@ export class UpdateCategoryController {
             const category =
                 await this.updateCategoryUsecase.execute({
                     id,
-                    ...req.body
+                    ...req.body,
+                    name: req.body.name || req.body.categoryName,
                 });
 
             

@@ -35,6 +35,7 @@ import { AdminRefreshController } from "./presentation/controllers/tokenControll
 import { RefreshController } from "./presentation/controllers/tokenControllers/RefreshController";
 import { ResetTokenController } from "./presentation/controllers/tokenControllers/ResetTokenController";
 import { AuthMiddleware } from "./presentation/middlewares/AuthMiddleware";
+import { AdminAuthMiddleware } from "./presentation/middlewares/AdminAuthMiddleware";
 import { RegistrationMiddleware } from "./presentation/middlewares/RegistrationMiddleware";
 import { createAuthRoutes } from "./presentation/routes/auth.routes";
 import { CreateProfileUploadUrlUsecase } from "./application/usecases/CreateProfileUploadUrlUsecase";
@@ -43,20 +44,22 @@ import { CreateProfileUploadUrlController } from "./presentation/controllers/Cre
 import { UpdateUserProfileController } from "./presentation/controllers/UpdateUserProfileController";
 import { S3UserProfileUrlService } from "./infrastructure/services/S3UserProfileUrlService";
 import { s3client } from "../../config/s3";
+import { WalletRepositoryImpl } from "../wallet/infrastructure/database/repositories/WalletRepositoryImpl";
 
 const userRepository = new UserRepository()
 const redisRefreshTokenRepo = new RedisRefreshTokenRepository()
 const passwordResetTokenRepo = new PasswordResetTokenRepository()
+const walletRepository = new WalletRepositoryImpl()
 
 const passwordService = new PasswordService()
 const emailService = new EmailService()
 const otpService = new OtpService()
-const jwtService = new JwtService()
+export const jwtService = new JwtService()
 const cryptoService = new CryptoService()
 const authService = new GoogleAuthService()
 
-const registerUserUsecase = new RegisterUserUsecase(userRepository, passwordService, otpService, emailService, jwtService)
-const verifyOtpUsecase = new VerifyOtpUsecase(userRepository, otpService)
+const registerUserUsecase = new RegisterUserUsecase(userRepository, passwordService, otpService, emailService, jwtService, walletRepository)
+const verifyOtpUsecase = new VerifyOtpUsecase(userRepository, otpService, walletRepository)
 const resendOtpUsecase = new ResendOtpUsecase(userRepository, otpService, emailService)
 const loginUserUsecase = new LoginUserUsecase(userRepository, passwordService, jwtService, redisRefreshTokenRepo)
 const logoutUserUsecase = new LogoutUserUseCase(redisRefreshTokenRepo)
@@ -66,7 +69,8 @@ const getProfileUseCase = new GetProfileUsecase(userRepository)
 const forgotPasswordUsecase = new ForgotPasswordUsecase(userRepository, emailService, cryptoService, passwordResetTokenRepo)
 const updatePasswordUsecase = new UpdatePasswordUsecase(userRepository, passwordService, passwordResetTokenRepo, cryptoService)
 const verifyResetTokenUsecase = new VerifyResetTokenUsecase(cryptoService, passwordResetTokenRepo)
-const signInWithGoogle = new SignInWithGoogleUsecase(authService, userRepository, jwtService, redisRefreshTokenRepo)
+const signInWithGoogle = new SignInWithGoogleUsecase(authService, userRepository, jwtService, redisRefreshTokenRepo, walletRepository)
+
 const verifyPasswordUsecase = new VerifyPasswordUsecase(userRepository, emailService, cryptoService, passwordResetTokenRepo, passwordService)
 
 const s3UserProfileUrlService = new S3UserProfileUrlService(s3client)
@@ -113,6 +117,7 @@ const authController = {
 
 export type AuthController = typeof authController
 export const authMiddleware = new AuthMiddleware(jwtService)
+export const adminAuthMiddleware = new AdminAuthMiddleware(jwtService)
 export const registrationMiddleware = new RegistrationMiddleware(jwtService)
 
 export const authRoute = createAuthRoutes(authController, authMiddleware, registrationMiddleware)

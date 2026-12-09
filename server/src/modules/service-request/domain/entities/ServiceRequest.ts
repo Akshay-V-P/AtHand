@@ -15,6 +15,32 @@ type AddressType = {
     coordinates: Coordinates
 }
 
+export interface TargetProviderSummary {
+    id: string;
+    businessName: string;
+    location?: any;
+    averageRating?: number;
+    totalReviews?: number;
+    offersOnsite?: boolean;
+    travelFee?: number;
+    defaultDiagnosticFee?: number;
+}
+
+export interface TargetServiceSummary {
+    id: string;
+    name: string;
+    startingPrice?: number;
+}
+
+export interface ServiceRequestTroubleshootingInfo {
+    sessionId?: string | null;
+    diagnosis?: string | null;
+    attemptedSteps?: string[];
+    outcome?: "RESOLVED" | "UNRESOLVED" | "ESCALATED";
+}
+
+export type ServiceRequestSource = "MANUAL" | "AI";
+
 export class ServiceRequest {
     constructor(
         public readonly userId: string,
@@ -31,6 +57,18 @@ export class ServiceRequest {
         public readonly preferredDate?: Date,
         public readonly preferredTimeSlot?: string,
         public readonly id?: string,
-        public readonly createdAt?:Date
+        public readonly providerId?:string,
+        public readonly createdAt?:Date,
+        public readonly serviceMode?: string,
+        public readonly providerServiceId?: string,
+        public readonly targetProvider?: TargetProviderSummary,
+        public readonly targetService?: TargetServiceSummary,
+        public readonly category?: {
+            id: string;
+            name: string;
+            commissionPercentage: number;
+        },
+        public readonly source: ServiceRequestSource = "MANUAL",
+        public readonly troubleshooting?: ServiceRequestTroubleshootingInfo,
     ) { }
 }

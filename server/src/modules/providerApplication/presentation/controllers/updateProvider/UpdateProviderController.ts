@@ -13,10 +13,19 @@ export class UpdateProviderController{
     
     updateProvider = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const provider = await this.updateProviderUsecase.execute(req.body)
-            ResponseHandler.success(res, HttpStatus.OK, PROV_APP_MESSAGES.PROVIDER_UPDATED, provider)
+            const actorUserId = req.user?.id;
+            if (!actorUserId) {
+                ResponseHandler.error(res, HttpStatus.UNAUTHORIZED, "Unauthorized");
+                return;
+            }
+            const payload: UpdateProviderDto = {
+                ...req.body,
+                actorUserId,
+            };
+            const provider = await this.updateProviderUsecase.execute(payload);
+            ResponseHandler.success(res, HttpStatus.OK, PROV_APP_MESSAGES.PROVIDER_UPDATED, provider);
         } catch (error) {
-            next(error)
+            next(error);
         }
     }
 }

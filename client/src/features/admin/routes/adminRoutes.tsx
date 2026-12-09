@@ -5,12 +5,15 @@ import AdminLayout from "../layouts/AdminLayout";
 import ProviderManagement from "../pages/ProviderManagement";
 import ProviderDetailsLayout from "../layouts/ProviderDetailsLayout";
 import EditProviderProfile from "../pages/EditProviderProfile";
-import AdminProtection from "../../../components/admin/AdminProtection";
+import AdminProtection from "@/features/admin/components/AdminProtection";
 import ProviderServiceCatalog from "../pages/ProviderServiceCatalog";
 import ProviderVerificationDocuments from "../pages/ProviderVerificationDocuments";
 import ProviderPerformanceMetrics from "../pages/ProviderPerformanceMetrics";
 import ServiceCategories from "../pages/ServiceCategories";
-import UserManagement from "../pages/UserMangement";
+import UserManagement from "@/features/admin/pages/UserManagement";
+import AdminTransactionsPage from "../pages/AdminTransactionsPage";
+import ResolutionCenterPage from "../pages/ResolutionCenterPage";
+import AdminTicketDetailPage from "../pages/AdminTicketDetailPage";
 
 const adminRoutes: RouteObject[] = [
     {
@@ -55,6 +58,18 @@ const adminRoutes: RouteObject[] = [
                     {
                         path: "/admin/service-categories/category",
                         element:<ServiceCategories/>
+                    },
+                    {
+                        path: "/admin/transactions",
+                        element: <AdminTransactionsPage />
+                    },
+                    {
+                        path: "/admin/resolution-center",
+                        element: <ResolutionCenterPage />
+                    },
+                    {
+                        path: "/admin/resolution-center/:id",
+                        element: <AdminTicketDetailPage />
                     }
                 ],
             },

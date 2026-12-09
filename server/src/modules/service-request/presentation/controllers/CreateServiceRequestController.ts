@@ -9,7 +9,7 @@ export class CreateServiceRequestController {
 
     create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            // Assume authentication middleware sets req.user
+            
             const userId = req.user?.id;
             if (!userId) {
                 ResponseHandler.error(res, HttpStatus.UNAUTHORIZED, "User not authenticated");
@@ -21,7 +21,7 @@ export class CreateServiceRequestController {
                 userId
             };
 
-            if (!dto.categoryId || !dto.title || !dto.description || !dto.address) {
+            if ((!dto.categoryId && !dto.providerId) || !dto.title || !dto.description || !dto.address) {
                 ResponseHandler.error(res, HttpStatus.BAD_REQUEST, "Missing required fields");
                 return;
             }

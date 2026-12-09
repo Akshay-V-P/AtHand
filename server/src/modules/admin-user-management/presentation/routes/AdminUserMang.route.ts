@@ -1,9 +1,15 @@
 import { Router } from "express";
 import { AdminUserMangControllerType } from "../../container";
+import { AdminAuthMiddleware } from "../../../auth/presentation/middlewares/AdminAuthMiddleware";
 import { USER_MANG_ROUTES } from "../constants/USER_MANG_ROUTES";
 
-export const createAdminUserManagementRoute = (controllers:AdminUserMangControllerType):Router => {
+export const createAdminUserManagementRoute = (
+    controllers: AdminUserMangControllerType,
+    adminAuthMiddleware: AdminAuthMiddleware
+): Router => {
     const router = Router()
+
+    router.use(adminAuthMiddleware.execute)
 
     router.get(USER_MANG_ROUTES.USERS, controllers.fetchUsersController.fetchUsers)
 

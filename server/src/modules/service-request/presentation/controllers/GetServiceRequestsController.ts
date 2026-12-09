@@ -5,6 +5,23 @@ import { ResponseHandler } from "../../../../shared/presentation/ResponseHandler
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
 import { ServiceRequestStatus } from "../../domain/enums/ServiceRequestStatus";
 
+const SCOPE_STATUS_MAP: Record<string, ServiceRequestStatus[]> = {
+    active: [
+        ServiceRequestStatus.OPEN,
+        ServiceRequestStatus.QUOTING,
+        ServiceRequestStatus.QUOTE_ACCEPTED,
+        ServiceRequestStatus.IN_PROGRESS,
+    ],
+    open: [
+        ServiceRequestStatus.OPEN,
+        ServiceRequestStatus.QUOTING,
+    ],
+    history: [
+        ServiceRequestStatus.COMPLETED,
+        ServiceRequestStatus.CANCELLED,
+    ],
+};
+
 export class GetServiceRequestsController {
     constructor(private getUserServiceRequestsUseCase: GetUserServiceRequestsUseCase) { }
 
@@ -16,11 +33,20 @@ export class GetServiceRequestsController {
                 return;
             }
 
+            const rawScope =
+                typeof req.query.scope === "string" ? req.query.scope.trim().toLowerCase() : "";
+            const scopeStatuses = rawScope ? SCOPE_STATUS_MAP[rawScope] : undefined;
+            const rawStatus =
+                typeof req.query.status === "string" && req.query.status.trim()
+                    ? (req.query.status.trim() as ServiceRequestStatus)
+                    : undefined;
+
             const dto: GetServiceRequestsDTO = {
                 userId,
-                page: Number(req.query.page) || 1,
-                limit: Number(req.query.limit) || 10,
-                status: req.query.status as ServiceRequestStatus
+                page: Math.max(1, Number(req.query.page) || 1),
+                limit: Math.max(1, Math.min(50, Number(req.query.limit) || 10)),
+                status: rawStatus,
+                statuses: !rawStatus && scopeStatuses ? scopeStatuses : undefined,
             };
 
             const result = await this.getUserServiceRequestsUseCase.execute(dto);

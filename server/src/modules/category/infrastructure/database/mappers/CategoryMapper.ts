@@ -11,6 +11,10 @@ export class CategoryMapper{
                 doc.icon,
                 doc.status,
                 doc._id,
+                doc.minTravelFee ?? 0,
+                doc.maxTravelFee ?? 5000,
+                doc.minDiagnosticFee ?? 0,
+                doc.maxDiagnosticFee ?? 5000,
             )
         ))
     }
@@ -23,7 +27,11 @@ export class CategoryMapper{
             data.slug,
             data.icon,
             data.status,
-            data._id.toString()
+            data._id.toString(),
+            data.minTravelFee ?? 0,
+            data.maxTravelFee ?? 5000,
+            data.minDiagnosticFee ?? 0,
+            data.maxDiagnosticFee ?? 5000,
         )
     }
 }

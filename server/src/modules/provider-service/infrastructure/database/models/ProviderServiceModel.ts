@@ -56,6 +56,16 @@ const ProviderServiceSchema = new mongoose.Schema({
         type: String,
         enum: ["ACTIVE", "INACTIVE", "BLOCKED"],
         default: "ACTIVE"
+    },
+    blockReason: {
+        type: String,
+        trim: true,
+        default: null
+    },
+    views: {
+        type: Number,
+        default: 0,
+        min: 0
     }
 }, {
     timestamps: true,

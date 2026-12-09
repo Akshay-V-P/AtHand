@@ -4,6 +4,8 @@ import { ServiceRequestStatus } from "../../domain/enums/ServiceRequestStatus";
 export interface CreateServiceRequestDTO {
     userId: string;
     categoryId: string;
+    providerId?: string;
+    providerServiceId?: string;
     address: {
         houseName: string;
         area: string;
@@ -19,11 +21,19 @@ export interface CreateServiceRequestDTO {
     description: string;
     urgency?: ServiceRequestUrgency;
     onSite?: boolean;
+    serviceMode?: string;
     media?: string[];
     productBrand?: string;
     productModel?: string;
     preferredDate?: Date;
     preferredTimeSlot?: string;
+    source?: "MANUAL" | "AI";
+    troubleshooting?: {
+        sessionId?: string | null;
+        diagnosis?: string | null;
+        attemptedSteps?: string[];
+        outcome?: "RESOLVED" | "UNRESOLVED" | "ESCALATED";
+    };
 }
 
 export interface UpdateServiceRequestDTO {
@@ -34,6 +44,13 @@ export interface UpdateServiceRequestDTO {
     media?: string[];
     preferredDate?: Date;
     preferredTimeSlot?: string;
+    source?: "MANUAL" | "AI";
+    troubleshooting?: {
+        sessionId?: string | null;
+        diagnosis?: string | null;
+        attemptedSteps?: string[];
+        outcome?: "RESOLVED" | "UNRESOLVED" | "ESCALATED";
+    };
 }
 
 export interface GetServiceRequestsDTO {
@@ -41,4 +58,5 @@ export interface GetServiceRequestsDTO {
     page: number;
     limit: number;
     status?: ServiceRequestStatus;
+    statuses?: ServiceRequestStatus[];
 }

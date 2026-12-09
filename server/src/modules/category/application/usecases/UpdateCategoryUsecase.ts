@@ -1,7 +1,10 @@
 import { IUsecase } from "../../../../shared/application/interfaces/IUsecase";
+import { BadRequestError } from "../../../../shared/errors/BadRequestError";
+import { NotFoundError } from "../../../../shared/errors/NotFoundError";
 import { Category } from "../../domain/entities/Category";
 import { ICategoryRepository } from "../../domain/repositories/ICategoryRepository";
 import { UpdateCategoryDTO } from "../dtos/UpdateCategoryDTO";
+import { validateCategoryPricingBounds } from "./CreateCategoryUsecase";
 
 export class UpdateCategoryUsecase implements IUsecase<UpdateCategoryDTO, Category> {
 
@@ -15,7 +18,7 @@ export class UpdateCategoryUsecase implements IUsecase<UpdateCategoryDTO, Catego
             await this.categoryRepository.findById(data.id);
 
         if (!existingCategory) {
-            throw new Error("Category not found");
+            throw new NotFoundError("Category not found");
         }
 
         const categoryWithSlug =
@@ -25,8 +28,15 @@ export class UpdateCategoryUsecase implements IUsecase<UpdateCategoryDTO, Catego
             categoryWithSlug &&
             categoryWithSlug.id !== data.id
         ) {
-            throw new Error("Category with this slug already exists");
+            throw new BadRequestError("Category with this slug already exists");
         }
+
+        const bounds = validateCategoryPricingBounds({
+            minTravelFee: data.minTravelFee ?? existingCategory.minTravelFee,
+            maxTravelFee: data.maxTravelFee ?? existingCategory.maxTravelFee,
+            minDiagnosticFee: data.minDiagnosticFee ?? existingCategory.minDiagnosticFee,
+            maxDiagnosticFee: data.maxDiagnosticFee ?? existingCategory.maxDiagnosticFee,
+        });
 
         const updatedCategory = new Category(
             data.name,
@@ -35,7 +45,11 @@ export class UpdateCategoryUsecase implements IUsecase<UpdateCategoryDTO, Catego
             data.slug,
             data.icon,
             existingCategory.status,
-            data.id
+            data.id,
+            bounds.minTravelFee,
+            bounds.maxTravelFee,
+            bounds.minDiagnosticFee,
+            bounds.maxDiagnosticFee
         );
 
         const category =

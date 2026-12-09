@@ -13,14 +13,18 @@ import { GetCategoryController } from "./presentation/controllers/category-contr
 import { UnblockCategoryController } from "./presentation/controllers/category-controllers/UnblockCategoryController";
 import { UpdateCategoryController } from "./presentation/controllers/category-controllers/UpdateCategoryController";
 import { createAdminCategoryRoutes } from "./presentation/routes/adminCategory.routes";
+import { adminAuthMiddleware } from "../auth/container";
 
-const categoryRepository = new CategoryRepository()
-const categoryMangementRepository = new CategoryMangementRepository()
+import { ProviderServiceRepository } from "../provider-service/infrastructure/database/repositories/ProviderServiceRepository";
+
+const categoryRepository = new CategoryRepository();
+const categoryMangementRepository = new CategoryMangementRepository();
+const providerServiceRepository = new ProviderServiceRepository();
 
 const createCategoryUsecase = new CreateCategoryUsecase(categoryRepository)
 const getCategoryUsecase = new GetCategoryUsecase(categoryRepository)
 const updateCategoryUsecase = new UpdateCategoryUsecase(categoryRepository)
-const getAllCategoriesUsecase = new GetAllCategoriesUsecase(categoryMangementRepository)
+const getAllCategoriesUsecase = new GetAllCategoriesUsecase(categoryMangementRepository, providerServiceRepository)
 const blockCategoryUsecase = new BlockCategoryUsecase(categoryRepository)
 const unblockCategoryUsecase = new UnblockCategoryUsecase(categoryRepository)
 
@@ -41,4 +45,4 @@ const categoryControllers = {
 }
 
 export type CategoryControllerType = typeof categoryControllers
-export const categoryAdminRoutes = createAdminCategoryRoutes(categoryControllers)
+export const categoryAdminRoutes = createAdminCategoryRoutes(categoryControllers, adminAuthMiddleware)

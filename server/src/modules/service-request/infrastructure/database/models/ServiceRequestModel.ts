@@ -26,6 +26,17 @@ const ServiceRequestSchema = new mongoose.Schema({
         required: true,
         index: true
     },
+    providerId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Provider",
+        default: null,
+        index: true
+    },
+    providerServiceId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "ProviderServices",
+        default: null
+    },
     categoryId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Categories",
@@ -54,6 +65,11 @@ const ServiceRequestSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     },
+    serviceMode: {
+        type: String,
+        enum: ["ONSITE", "WORKSHOP", "COLLECTION_AND_RETURN"],
+        default: "ONSITE"
+    },
     media: [{
         type: String
     }],
@@ -74,6 +90,28 @@ const ServiceRequestSchema = new mongoose.Schema({
     },
     preferredTimeSlot: {
         type: String
+    },
+    troubleshooting: {
+        sessionId: {
+            type: String,
+            default: null
+        },
+        diagnosis: {
+            type: String,
+            default: null
+        },
+        attemptedSteps: [{
+            type: String
+        }],
+        outcome: {
+            type: String,
+            enum: ["RESOLVED", "UNRESOLVED", "ESCALATED"]
+        }
+    },
+    source: {
+        type: String,
+        enum: ["MANUAL", "AI"],
+        default: "MANUAL"
     }
 }, {
     timestamps: true,

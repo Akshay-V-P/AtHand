@@ -11,4 +11,8 @@ export interface ServiceCategoryResponseDTO{
     status: CategoryStatus;
     subCategoryCount: number;
     activeProvidersCount: number;
+    minTravelFee?: number;
+    maxTravelFee?: number;
+    minDiagnosticFee?: number;
+    maxDiagnosticFee?: number;
 }

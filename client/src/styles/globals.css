@@ -13,3 +13,109 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Full-screen AI Assistant Dialog & Smooth Widening Transition */
+.ai-assistant-dialog {
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ai-assistant-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.ai-assistant-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(15, 23, 42, 0.25);
+}
+
+/* Fallback CSS transition when View Transitions API is unavailable */
+.ai-assistant-dialog[data-fallback-anim="true"] {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.3s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-assistant-dialog[data-fallback-anim="true"] {
+    transform: scale(0.94) translateY(16px);
+  }
+}
+
+.ai-assistant-dialog[data-fallback-anim="true"][open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1) translateY(0);
+
+    @starting-style {
+      transform: scale(0.94) translateY(16px);
+    }
+  }
+}
+
+.ai-assistant-dialog[data-fallback-anim="true"]::backdrop {
+  background-color: rgba(15, 23, 42, 0);
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.3s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+.ai-assistant-dialog[data-fallback-anim="true"][open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(15, 23, 42, 0.3);
+
+  @starting-style {
+    background-color: rgba(15, 23, 42, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-assistant-dialog[data-fallback-anim="true"] {
+    transition-duration: 0.1s;
+  }
+}
+
+/* View Transition morphing the home input bar to full-screen assistant */
+::view-transition-group(ai-assistant-surface) {
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(ai-assistant-surface),
+::view-transition-new(ai-assistant-surface) {
+  height: 100%;
+  width: 100%;
+  overflow: clip;
+}
+
+::view-transition-old(ai-assistant-surface) {
+  animation-duration: 0.16s;
+}
+
+::view-transition-new(ai-assistant-surface) {
+  animation-duration: 0.28s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Search, SlidersHorizontal, ArrowUpDown } from 'lucide-react'
-import ProviderRow from '../../../components/admin/ProviderRow'
-import FilterSelect from '../../../components/admin/FilterSelect'
+import ProviderRow from "@/features/admin/components/ProviderRow"
+import FilterSelect from "@/features/admin/components/FilterSelect"
 import { adminServices } from '../services/adminServices'
 
 interface FetchProviderResponse {
@@ -173,29 +173,7 @@ const ProviderManagement = () => {
         </div>
 
         {/* Stats Card */}
-        <div className="lg:w-80 bg-[#1e293b] p-5 rounded-xl shadow-sm flex flex-col justify-center text-white">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-4">Active Providers by Region</h3>
-          <div className="space-y-4">
-            <div>
-              <div className="flex justify-between text-sm mb-1.5">
-                <span className="font-medium">Northeast</span>
-                <span className="font-bold">42%</span>
-              </div>
-              <div className="w-full bg-gray-700 rounded-full h-1.5">
-                <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: '42%' }}></div>
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between text-sm mb-1.5">
-                <span className="font-medium">West Coast</span>
-                <span className="font-bold">31%</span>
-              </div>
-              <div className="w-full bg-gray-700 rounded-full h-1.5">
-                <div className="bg-blue-400 h-1.5 rounded-full" style={{ width: '31%' }}></div>
-              </div>
-            </div>
-          </div>
-        </div>
+        
       </div>
 
       {/* Main Data Table */}

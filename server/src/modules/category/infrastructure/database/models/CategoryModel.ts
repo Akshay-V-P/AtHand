@@ -28,6 +28,26 @@ const CategorySchema = new mongoose.Schema({
         enum: ["ACTIVE", "BLOCKED"],
         default: "ACTIVE",
         required:true
+    },
+    minTravelFee: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    maxTravelFee: {
+        type: Number,
+        default: 5000,
+        min: 0
+    },
+    minDiagnosticFee: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    maxDiagnosticFee: {
+        type: Number,
+        default: 5000,
+        min: 0
     }
 }, {
     timestamps:true

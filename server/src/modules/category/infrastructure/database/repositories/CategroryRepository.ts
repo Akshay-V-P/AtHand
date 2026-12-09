@@ -5,7 +5,7 @@ import { BaseRepository } from "../../../../../shared/infrastructure/database/Ba
 import { GetCategoriesDTO } from "../../../application/dtos/GetCategoriesDTO";
 import { Category } from "../../../domain/entities/Category";
 import { CategoryStatus } from "../../../domain/enums/CategoryStatus";
-import { ICategoryRepository } from "../../../domain/repositories/ICategoryRepository";
+import { ICategoryRepository, PublicCategoryItem } from "../../../domain/repositories/ICategoryRepository";
 import { CategoryMapper } from "../mappers/CategoryMapper";
 import CategoryModel, {
     CategorySchemaType
@@ -28,7 +28,11 @@ export class CategoryRepository
             commissionPercentage: category.commissionPercentage,
             slug: category.slug,
             icon: category.icon,
-            status: category.status
+            status: category.status,
+            minTravelFee: category.minTravelFee,
+            maxTravelFee: category.maxTravelFee,
+            minDiagnosticFee: category.minDiagnosticFee,
+            maxDiagnosticFee: category.maxDiagnosticFee,
         });
 
         return CategoryMapper.toDomain(document);
@@ -119,7 +123,11 @@ export class CategoryRepository
                     commissionPercentage:
                         category.commissionPercentage,
                     slug: category.slug,
-                    icon: category.icon
+                    icon: category.icon,
+                    minTravelFee: category.minTravelFee,
+                    maxTravelFee: category.maxTravelFee,
+                    minDiagnosticFee: category.minDiagnosticFee,
+                    maxDiagnosticFee: category.maxDiagnosticFee,
                 }
             );
 
@@ -155,6 +163,49 @@ export class CategoryRepository
         return documents.map(doc => ({
             id: doc._id.toString(),
             name: doc.name
+        }));
+    }
+
+    async findActivePublicCategories(): Promise<PublicCategoryItem[]> {
+        const results = await this.model.aggregate([
+            { $match: { status: CategoryStatus.ACTIVE } },
+            {
+                $lookup: {
+                    from: "providers",
+                    let: { catId: "$_id" },
+                    pipeline: [
+                        {
+                            $match: {
+                                $expr: { $eq: ["$serviceCategory", "$$catId"] },
+                                status: "ACTIVE",
+                            },
+                        },
+                        { $project: { _id: 1 } },
+                    ],
+                    as: "activeProviders",
+                },
+            },
+            {
+                $project: {
+                    _id: 0,
+                    id: { $toString: "$_id" },
+                    name: 1,
+                    slug: 1,
+                    description: 1,
+                    icon: 1,
+                    expertCount: { $size: "$activeProviders" },
+                },
+            },
+            { $sort: { expertCount: -1, name: 1 } },
+        ]).exec();
+
+        return results.map((doc) => ({
+            id: doc.id,
+            name: doc.name,
+            slug: doc.slug || "",
+            description: doc.description,
+            icon: doc.icon,
+            expertCount: doc.expertCount || 0,
         }));
     }
 }

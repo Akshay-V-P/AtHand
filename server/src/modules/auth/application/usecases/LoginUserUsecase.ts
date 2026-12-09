@@ -1,6 +1,10 @@
 import { BadRequestError } from "../../../../shared/errors/BadRequestError";
 import { NotFoundError } from "../../../../shared/errors/NotFoundError";
 import { UnauthorizedError } from "../../../../shared/errors/UnauthorizedError";
+import { AppError } from "../../../../shared/errors/AppError";
+import { HttpStatus } from "../../../../shared/enums/HttpStatus";
+import { AuthContext } from "../../domain/enum/AuthContext";
+import { UserRole } from "../../domain/enum/UserRole";
 import { UserStatus } from "../../domain/enum/UserStatus";
 import { IRefreshTokenRepository } from "../../domain/repositories/IRefreshTokenRepository";
 import { IUserRepository } from "../../domain/repositories/IUserRepository";
@@ -27,6 +31,10 @@ export class LoginUserUsecase implements IUsecase<LoginDto, LoginResponseDto>{
         
         const matchPassword = await this.passwordService.compare(dto.password, user.password!)
         if (!matchPassword) throw new BadRequestError("Incorrect Password")
+
+        if (dto.context === AuthContext.ADMIN && !user.role.includes(UserRole.ADMIN)) {
+            throw new AppError("Forbidden: Admin access required", HttpStatus.FORBIDDEN);
+        }
         const sessionId = crypto.randomUUID()
         const payload = {
             id: user.id!,
