@@ -9,6 +9,7 @@ import { eventBus } from './shared/events'
 import { initalizeNotificationModule } from './modules/notification/container'
 import { initializeChatModule } from './modules/chat/container'
 import { initializeTicketModule } from './modules/ticket/container'
+import UserModel from './modules/auth/infrastructure/database/models/UserModel'
 
 const PORT = process.env.PORT || 5000
 
@@ -16,6 +17,7 @@ async function startServer() {
     try {
 
         await connectDB()
+        await UserModel.init();
         await connectRedis()
 
         const httpServer = createServer(app)

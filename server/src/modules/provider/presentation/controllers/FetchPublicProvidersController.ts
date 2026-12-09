@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from "express";
+import { Request, Response } from "express";
 import { PaginatedResult } from "../../../../shared/application/dtos/PaginatedResultDTO";
 import { IUsecase } from "../../../../shared/application/interfaces/IUsecase";
 import { Provider } from "../../domain/entities/Provider";
@@ -9,7 +9,7 @@ export class FetchPublicProvidersController {
         private readonly fetchPublicProvidersUsecase: IUsecase<ProviderFilter, PaginatedResult<Provider>>,
     ) { }
 
-    readonly handler = async (req: Request, res: Response, next: NextFunction) => {
+    readonly handler = async (req: Request, res: Response) => {
         try {
             const page = parseInt(req.query.page as string) || 1;
             const limit = parseInt(req.query.limit as string) || 10;

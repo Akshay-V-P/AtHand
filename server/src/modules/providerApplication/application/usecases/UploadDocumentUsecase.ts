@@ -1,9 +1,7 @@
 import { IUsecase } from "../../../../shared/application/interfaces/IUsecase";
-import { BadRequestError } from "../../../../shared/errors/BadRequestError";
-import { ConflictError } from "../../../../shared/errors/ConflictError";
 import { NotFoundError } from "../../../../shared/errors/NotFoundError";
 import { UnauthorizedError } from "../../../../shared/errors/UnauthorizedError";
-import { DocumentType, ProviderDocument } from "../../../provider/domain/entities/ProviderDocument";
+import { ProviderDocument } from "../../../provider/domain/entities/ProviderDocument";
 import { DocumentVerificationStatus } from "../../../provider/domain/enums/DocumentVerificationStatus";
 import { ProviderStatus } from "../../../provider/domain/enums/ProviderStatus";
 import { IProviderDocumentRepository } from "../../../provider/domain/repositories/IProviderDocumentRepository";

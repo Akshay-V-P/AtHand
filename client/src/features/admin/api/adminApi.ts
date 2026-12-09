@@ -1,6 +1,8 @@
 import { api } from "../../../services/axios";
 import type { CreateCategoryDTO } from "../../../shared/dtos/CreateCategoryDTO";
 import type { GetCategoriesDTO } from "../../../shared/dtos/GetCategoryDTO";
+import type { PaginatedResponse } from "../../../shared/dtos/PaginatedResponse";
+import type { Category } from "../../../shared/entities/Category";
 import type { LogoutDTO } from "@/features/auth/dtos/LogoutDTO";
 import type { ProviderStatus } from "@/shared/enums/ProviderStatus";
 import type { EditCategoryFormData } from "../validation/EditCategorySchema";
@@ -56,7 +58,7 @@ export const adminApi = {
     updateProviderStatus: (id: string, data: { status: ProviderStatus }) =>
         api.patch(`/admin/provider/${id}/status`, data),
     getAllCategories: (query: GetCategoriesDTO) =>
-        api.get("/admin/category", {
+        api.get<{ success: boolean; message: string; data: PaginatedResponse<Category> }>("/admin/category", {
             params: query
         }),
     createCategory: (data: CreateCategoryDTO) =>

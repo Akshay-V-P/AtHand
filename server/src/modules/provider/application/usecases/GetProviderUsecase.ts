@@ -1,11 +1,8 @@
 import { IUsecase } from "../../../../shared/application/interfaces/IUsecase";
 import { BadRequestError } from "../../../../shared/errors/BadRequestError";
-import { NotFoundError } from "../../../../shared/errors/NotFoundError";
 import { Provider } from "../../domain/entities/Provider";
 import { IProviderRepository } from "../../domain/repositories/IProviderRepository";
-import { BusinessDetailsDraftDto } from "../../../providerApplication/application/dtos/BusinessDraftDto";
 import { GetProviderDto } from "../dtos/GetProviderDto";
-import { GetProviderResponseDto } from "../../../providerApplication/application/dtos/GetProviderResponseDto";
 
 export class GetProviderUsecase implements IUsecase<GetProviderDto, Provider | null> {
     constructor(

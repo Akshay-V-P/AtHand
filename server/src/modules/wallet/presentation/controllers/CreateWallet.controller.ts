@@ -1,5 +1,4 @@
 import { NextFunction, Request, Response } from "express";
-import { BadRequestError } from "../../../../shared/errors/BadRequestError";
 import { ResponseHandler } from "../../../../shared/presentation/ResponseHandler";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
 import { CreateWalletUseCase } from "../../application/usecases/CreateWalletUseCase";

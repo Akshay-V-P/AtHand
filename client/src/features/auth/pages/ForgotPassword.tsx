@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import {Form} from "@/shared/components/Form"
 import { InputField } from "@/shared/components/InputField"
 import { Button } from "@/shared/components/Button"

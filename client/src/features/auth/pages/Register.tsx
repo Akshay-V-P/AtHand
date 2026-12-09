@@ -1,4 +1,3 @@
-import React from 'react'
 import { InputField } from "@/shared/components/InputField"
 import { Button } from "@/shared/components/Button"
 import { Divider } from "@/shared/components/Divider"

@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert";
 import { DistributeOrderPaymentUseCase } from "./application/usecases/DistributeOrderPaymentUseCase";
 import { PayOrderWithWalletUseCase } from "./application/usecases/PayOrderWithWalletUseCase";
-import { PlatformCommissionLedger, PlatformCommissionStatus } from "./domain/entities/PlatformCommissionLedger";
+import { PlatformCommissionLedger } from "./domain/entities/PlatformCommissionLedger";
 import {
     CommissionLedgerFilter,
     ICommissionLedgerRepository,
@@ -14,22 +14,17 @@ import {
 } from "./domain/interfaces/ICommissionLedgerRepository";
 import { IPaymentRepository } from "./domain/interfaces/IPaymentRepository";
 import { Payment } from "./domain/entities/Payment";
-import { PaymentStatus } from "./domain/enums/PaymentStatus";
-import { PaymentPurpose } from "./domain/enums/PaymentPurpose";
 import { CommissionCalculator } from "./domain/services/CommissionCalculator";
 import { OrderCommissionResolver } from "./domain/services/OrderCommissionResolver";
 import { Wallet, WalletStatus, WalletType } from "../wallet/domain/entities/Wallet";
 import {
     WalletTransaction,
     WalletTransactionCategory,
-    WalletTransactionReferenceType,
-    WalletTransactionStatus,
     WalletTransactionType,
 } from "../wallet/domain/entities/WalletTransaction";
 import { IWalletRepository } from "../wallet/domain/repositories/IWalletRepository";
 import { IWalletTransactionRepository } from "../wallet/domain/repositories/IWalletTransactionRepository";
 import { OrderStatus } from "../order/domain/enums/OrderStatus";
-import { ServiceMode } from "../../shared/enums/ServiceMode";
 
 // In-Memory Ledger Repository for Tests
 class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository {

@@ -93,7 +93,7 @@ export class PaymentController {
         }
     };
 
-    handleWebhook = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    handleWebhook = async (req: Request, res: Response): Promise<void> => {
         try {
             const signature = req.headers["x-razorpay-signature"] as string;
             if (!signature) {

@@ -42,7 +42,6 @@ import { ProcessOrderPaymentUseCase } from "./application/usecases/ProcessOrderP
 
 import { Payment } from "../payment/domain/entities/Payment";
 import { PaymentPurpose } from "../payment/domain/enums/PaymentPurpose";
-import { PaymentStatus } from "../payment/domain/enums/PaymentStatus";
 import { IPaymentRepository } from "../payment/domain/interfaces/IPaymentRepository";
 import { PlatformCommissionLedger, CommissionChargeType } from "../payment/domain/entities/PlatformCommissionLedger";
 import { ICommissionLedgerRepository } from "../payment/domain/interfaces/ICommissionLedgerRepository";

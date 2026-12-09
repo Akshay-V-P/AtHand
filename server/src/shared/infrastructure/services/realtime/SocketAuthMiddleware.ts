@@ -1,6 +1,5 @@
 import { Socket } from "socket.io";
 import { ITokenService } from "../../../../modules/auth/domain/services/ITokenService";
-import { NextFunction } from "express";
 
 export class SocketAuthMiddleware{
     constructor(

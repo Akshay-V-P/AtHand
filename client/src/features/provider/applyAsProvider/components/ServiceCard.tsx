@@ -1,4 +1,3 @@
-import type { LucideIcon } from "lucide-react";
 import type { HTMLAttributes } from "react";
 
 interface ServiceCardProps extends HTMLAttributes<HTMLDivElement>{

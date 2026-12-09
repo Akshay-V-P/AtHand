@@ -45,7 +45,6 @@ interface ProviderApplicationState{
     locationDetails: LocationDetails | null;
     serviceDetails: ServiceDetails | null;
     documents: Document[];
-    stepCount: number;
 }
 
 const initialState: ProviderApplicationState = {
@@ -53,7 +52,6 @@ const initialState: ProviderApplicationState = {
     locationDetails: null,
     serviceDetails: null,
     documents: [],
-    stepCount:0
 }
 
 const providerApplicationSlice = createSlice({
@@ -65,11 +63,9 @@ const providerApplicationSlice = createSlice({
         },
         setLocationDetails: (state, action: PayloadAction<LocationDetails>) => {
             state.locationDetails = action.payload
-            state.stepCount = 1
         },
         setServiceDetails: (state, action: PayloadAction<ServiceDetails>) => {
             state.serviceDetails = action.payload
-            state.stepCount = 2
         }, 
         addDocument: (state,action:PayloadAction<Document[]>) => {
             state.documents = action.payload
@@ -82,7 +78,6 @@ const providerApplicationSlice = createSlice({
             state.locationDetails = null
             state.documents = []
             state.serviceDetails = null
-            state.stepCount = 0
         }
 
     }

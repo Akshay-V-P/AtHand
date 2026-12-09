@@ -62,8 +62,6 @@ export class CreateServiceRequestUseCase {
             }
         }
 
-        const requestCountPerWeek = await this.serviceRequestRepository
-
         const serviceRequest = new ServiceRequest(
             dto.userId,
             resolvedCategoryId,

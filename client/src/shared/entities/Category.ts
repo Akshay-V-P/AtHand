@@ -1,13 +1,15 @@
 import type { CategoryStatus } from "../enums/CategoryStatus";
 
-export interface Category{
+export interface Category {
+    id: string;
     name: string;
-    description: string;
+    description?: string;
     commissionPercentage: number;
-    slug: string;
+    slug?: string;
     icon?: string;
     status: CategoryStatus;
-    id: string;
+    subCategoryCount: number;
+    activeProvidersCount: number;
     minTravelFee?: number;
     maxTravelFee?: number;
     minDiagnosticFee?: number;

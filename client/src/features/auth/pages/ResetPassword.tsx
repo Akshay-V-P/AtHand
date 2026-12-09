@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/shared/components/Button";
 import { InputField } from "@/shared/components/InputField";
 import { Form } from "@/shared/components/Form";
@@ -21,7 +21,7 @@ const ResetPassword = () => {
     const [isUrlValid, setIsUrlValid] = useState(true);
     const [token, setToken] = useState("");
     const navigate = useNavigate();
-    const [inputType, toggelVisibility, isVisible] = useTogglePassword();
+    const [inputType, toggelVisibility] = useTogglePassword();
     const dispatch = useAppDispatch()
 
     const {

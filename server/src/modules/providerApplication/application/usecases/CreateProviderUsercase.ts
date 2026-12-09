@@ -113,7 +113,7 @@ export class CreateProviderUsecase implements IUsecase<CreateProviderDto, Create
 
         const provider =
             await this.providerRepo.create(newProvider);
-        const user = await this.userRepository.update(provider.userId, {role:[UserRole.USER, UserRole.PROVIDER]})
+        await this.userRepository.update(provider.userId, {role:[UserRole.USER, UserRole.PROVIDER]})
 
         if (!provider.id) {
             throw new BadRequestError(

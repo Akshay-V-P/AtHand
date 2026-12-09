@@ -5,7 +5,6 @@ import { IUsecase } from "../../../../../shared/application/interfaces/IUsecase"
 import { ResponseHandler } from "../../../../../shared/presentation/ResponseHandler"
 import { HttpStatus } from "../../../../../shared/enums/HttpStatus"
 import { AUTH_MESSAGES } from "../../constants/authMessage"
-import { UserRole } from "../../../domain/enum/UserRole"
 import { AuthContext } from "../../../domain/enum/AuthContext"
 
 export class LoginController{

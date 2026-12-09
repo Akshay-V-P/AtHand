@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Search } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { adminServices } from "../services/adminServices";
 
-import MetricCard from "@/features/admin/components/MetricCard";
 import CategoryCard from "@/features/admin/components/CategoryCard";
 import { Modal } from "@/shared/components/Modal";
 
@@ -13,31 +12,11 @@ import { EditCategoryForm } from "@/features/admin/components/EditCategoryForm";
 
 import type { CreateCategoryFormData } from "../validation/CreateCategorySchema";
 import type { EditCategoryFormData } from "../validation/EditCategorySchema";
+import type { PaginatedResponse } from "@/shared/dtos/PaginatedResponse";
+import type { Category } from "@/shared/entities/Category";
 import type { CategoryStatus } from "../../../shared/enums/CategoryStatus";
 
-interface Category {
-  id: string;
-  name: string;
-  description: string ;
-  slug: string;
-  commissionPercentage: number;
-  status: "ACTIVE" | "BLOCKED";
-  minTravelFee?: number;
-  maxTravelFee?: number;
-  minDiagnosticFee?: number;
-  maxDiagnosticFee?: number;
-}
-
-interface ResponseData {
-  items: [];
-  page: number;
-  totalPages: number;
-  totalItems: number;
-}
-
 const ServiceCategories = () => {
-  const [metricsData, setMetricsData] = useState([]);
-
   const [categories, setCategories] = useState<Category[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -55,11 +34,12 @@ const ServiceCategories = () => {
     useState<string | null>(null);
   
   const [filter, setFilter] = useState<CategoryStatus| undefined>(undefined)
-  const [categoryData, setCategoryData] = useState<ResponseData>({
+  const [categoryData, setCategoryData] = useState<PaginatedResponse<Category>>({
     items: [],
     totalItems: 0,
     totalPages: 0,
-    page:1
+    page: 1,
+    limit: 10,
   })
 
   const fetchCategories = async (search = searchQuery, status:CategoryStatus | undefined = undefined, page=1) => {
@@ -274,17 +254,6 @@ const ServiceCategories = () => {
                 <option value="ACTIVE">Active</option>
                 <option value="BLOCKED">Blocked</option>
               </select>
-
-        {/* Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {metricsData.map((metric: any, index) => (
-            <MetricCard
-              key={index}
-              title={metric?.title ?? "Electro"}
-              value={metric?.value ?? 10}
-            />
-          ))}
-        </div>
 
         {/* Categories */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
