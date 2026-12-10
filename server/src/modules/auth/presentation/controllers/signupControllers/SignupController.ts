@@ -15,11 +15,13 @@ export class SignupController{
         try {
             const dto:RegisterDto = req.body
             const registered = await this.registerUseCase.execute(dto)
+
+            const isProduction = process.env.NODE_ENV === "production"
             
             res.cookie('registrationToken', registered.registrationToken, {
                 httpOnly: true,
-                secure:false,
-                sameSite: 'lax',
+                secure:isProduction,
+                sameSite: isProduction? "none" : "lax",
                 maxAge:15*60*60*1000
             })
             if (!registered.newRegister) {

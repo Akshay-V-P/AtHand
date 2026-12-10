@@ -27,16 +27,18 @@ export class LogoutController{
                 refreshTokenName = "adminRefreshToken"
                 accessTokenName  ="adminAccessToken"
             }
+
+            const isProduction = process.env.NODE_ENV === "production"
             
             res.clearCookie(refreshTokenName, {
                 httpOnly: true,
-                sameSite: "lax",
-                secure:false
+                secure: isProduction,
+                sameSite: isProduction? "none" : "lax",
             })
             res.clearCookie(accessTokenName, {
                 httpOnly: true,
-                sameSite: "lax",
-                secure:false
+                secure: isProduction,
+                sameSite: isProduction? "none" : "lax",
             })
             ResponseHandler.success(res, HttpStatus.OK, AUTH_MESSAGES.LOGOUT_SUCCESS)
         } catch (error) {

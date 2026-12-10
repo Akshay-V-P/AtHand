@@ -36,16 +36,18 @@ export class LoginController{
                 accessTokenName = "adminAccessToken"
             }
 
+            const isProduction = process.env.NODE_ENV === "production"
+
             res.cookie(refreshTokenName, refreshToken, {
                 httpOnly: true,
-                secure: false,
-                sameSite: "lax",
+                secure: isProduction,
+                sameSite: isProduction? "none" : "lax",
                 maxAge:7*24*60*60*1000
             })
             res.cookie(accessTokenName, accessToken, {
                 httpOnly: true,
-                secure: false,
-                sameSite: "lax",
+                secure: isProduction,
+                sameSite: isProduction? "none" : "lax",
                 maxAge:15*60*1000
             })
             ResponseHandler.success(res, HttpStatus.OK, AUTH_MESSAGES.LOGIN_SUCCESS, responseData)
