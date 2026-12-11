@@ -10,6 +10,7 @@ import type {
 } from "../types/providerService";
 import type {
     GetCommissionLedgerParams,
+    GetFinanceReportParams,
     GetTopProvidersParams,
 } from "../types/finance";
 import type { GetAdminDashboardParams } from "../types/dashboard";
@@ -148,6 +149,9 @@ export const adminServices = {
     },
     async getTopProviders(params?: GetTopProvidersParams) {
         return adminApi.getTopProviders(params);
+    },
+    async getFinanceReport(params?: GetFinanceReportParams) {
+        return adminApi.getFinanceReport(params);
     },
     async getDashboard(params?: GetAdminDashboardParams) {
         return adminApi.getDashboard(params);

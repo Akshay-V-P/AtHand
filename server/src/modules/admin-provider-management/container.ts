@@ -15,17 +15,7 @@ import { GetProviderPerformanceMetricsUsecase } from "./application/usecases/Get
 import { UnblockProviderServiceUsecase } from "./application/usecases/UnblockProviderServiceUsecase";
 import { UpdateProviderStatusUsecase } from "./application/usecases/UpdateProviderStatusUsecase";
 import { WalletRepositoryImpl } from "../wallet/infrastructure/database/repositories/WalletRepositoryImpl";
-import { GetDoucmentsController } from "./presentation/controllers/documentsControllers/GetDocumentsController";
-import { UpdateDocumentController } from "./presentation/controllers/documentsControllers/UpdateDocumentController";
-import { UpdateProviderStatusController } from "./presentation/controllers/documentsControllers/UpdateProviderStatusController";
-import { FetchProvidersController } from "./presentation/controllers/ProviderControllers/FetchProvidersController";
-import { GetProviderController } from "./presentation/controllers/ProviderControllers/GetProviderController";
-import { GetProviderMetricsController } from "./presentation/controllers/ProviderControllers/GetProviderMetricsController";
-import { UpdateProviderController } from "./presentation/controllers/ProviderControllers/UpdateProviderController";
-import { BlockProviderServiceController } from "./presentation/controllers/serviceControllers/BlockProviderServiceController";
-import { GetProviderServicesController } from "./presentation/controllers/serviceControllers/GetProviderServicesController";
-import { UnblockProviderServiceController } from "./presentation/controllers/serviceControllers/UnblockProviderServiceController";
-import { UpdateProviderServiceController } from "./presentation/controllers/serviceControllers/UpdateProviderServiceController";
+import { AdminProviderManagementController } from "./presentation/controllers/AdminProviderManagementController";
 import { createAdminProviderManageRoutes } from "./presentation/routes/adminProvManage.routes";
 import { adminAuthMiddleware } from "../auth/container";
 import { eventBus } from "../../shared/events";
@@ -59,33 +49,21 @@ const adminUpdateProviderServiceUsecase = new AdminUpdateProviderServiceUsecase(
 const blockProviderServiceUsecase = new BlockProviderServiceUsecase(providerServiceRepository);
 const unblockProviderServiceUsecase = new UnblockProviderServiceUsecase(providerServiceRepository);
 
-const fetchProvidersController = new FetchProvidersController(fetchProvidersUsecase);
-const getProviderController = new GetProviderController(getProviderUsecase);
-const getDocumentsController = new GetDoucmentsController(getDocumentsUsecase);
-const updateDocumentController = new UpdateDocumentController(updateDocumentUsecase);
-const updateProviderStatusController = new UpdateProviderStatusController(updateProviderStatusUsecase);
-const updateProviderController = new UpdateProviderController(updateProviderUsecase);
+const adminProviderManagementController = new AdminProviderManagementController(
+    fetchProvidersUsecase,
+    getProviderUsecase,
+    updateProviderUsecase,
+    getDocumentsUsecase,
+    updateDocumentUsecase,
+    updateProviderStatusUsecase,
+    getAdminProviderServicesUsecase,
+    getProviderPerformanceMetricsUsecase,
+    adminUpdateProviderServiceUsecase,
+    blockProviderServiceUsecase,
+    unblockProviderServiceUsecase
+);
 
-const getProviderServicesController = new GetProviderServicesController(getAdminProviderServicesUsecase);
-const getProviderMetricsController = new GetProviderMetricsController(getProviderPerformanceMetricsUsecase);
-const updateProviderServiceController = new UpdateProviderServiceController(adminUpdateProviderServiceUsecase);
-const blockProviderServiceController = new BlockProviderServiceController(blockProviderServiceUsecase);
-const unblockProviderServiceController = new UnblockProviderServiceController(unblockProviderServiceUsecase);
-
-const controllers = {
-    fetchProvidersController,
-    getProviderController,
-    getDocumentsController,
-    updateDocumentController,
-    updateProviderStatusController,
-    updateProviderController,
-    getProviderServicesController,
-    getProviderMetricsController,
-    updateProviderServiceController,
-    blockProviderServiceController,
-    unblockProviderServiceController,
-};
-
-export type AdminProvMangeControllerType = typeof controllers;
-
-export const adminProvManageRoutes = createAdminProviderManageRoutes(controllers, adminAuthMiddleware);
+export const adminProvManageRoutes = createAdminProviderManageRoutes(
+    adminProviderManagementController,
+    adminAuthMiddleware
+);

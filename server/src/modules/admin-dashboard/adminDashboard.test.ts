@@ -11,7 +11,7 @@ import {
     computeRevenueTrendPercent,
     FetchAdminDashboardParams,
 } from "./infrastructure/database/queries/adminDashboardQuery";
-import { GetAdminDashboardController } from "./presentation/controllers/GetAdminDashboardController";
+import { AdminDashboardController } from "./presentation/controllers/AdminDashboardController";
 
 const sampleDashboard: AdminDashboardDTO = {
     period: "MONTH",
@@ -159,9 +159,9 @@ describe("Admin Dashboard analytics & controller test suite", () => {
         );
     });
 
-    test("GetAdminDashboardController enforces ADMIN role and responds 200", async () => {
+    test("AdminDashboardController enforces ADMIN role and responds 200", async () => {
         const usecase = new GetAdminDashboardUseCase(async () => sampleDashboard);
-        const controller = new GetAdminDashboardController(usecase);
+        const controller = new AdminDashboardController(usecase);
 
         let statusCode = 0;
         let jsonBody: Record<string, unknown> = {};
@@ -181,17 +181,17 @@ describe("Admin Dashboard analytics & controller test suite", () => {
             if (err) throw err;
         };
 
-        await controller.handle({ query: {} } as unknown as Request, makeRes(), next);
+        await controller.getDashboard({ query: {} } as unknown as Request, makeRes(), next);
         assert.equal(statusCode, HttpStatus.UNAUTHORIZED);
 
-        await controller.handle(
+        await controller.getDashboard(
             { user: { id: "u-1", role: [UserRole.USER] }, query: {} } as unknown as Request,
             makeRes(),
             next
         );
         assert.equal(statusCode, HttpStatus.FORBIDDEN);
 
-        await controller.handle(
+        await controller.getDashboard(
             {
                 user: { id: "admin-1", role: [UserRole.ADMIN] },
                 query: { period: "MONTH", granularity: "monthly" },

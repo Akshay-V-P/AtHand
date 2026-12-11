@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { AiControllerType } from "../../container";
+import { AiController } from "../controllers/AiController";
 import { AuthMiddleware } from "../../../auth/presentation/middlewares/AuthMiddleware";
 import { validate } from "../../../../shared/middleware/ValidationMiddleware";
 import {
@@ -9,7 +9,7 @@ import {
 } from "../validators/troubleshooting.schema";
 
 export const createTroubleshootingRoutes = (
-    controllers: AiControllerType,
+    controller: AiController,
     userAuthMiddleware: AuthMiddleware
 ) => {
     const router = Router();
@@ -19,31 +19,29 @@ export const createTroubleshootingRoutes = (
     router.post(
         "/troubleshooting/messages",
         validate(sendTroubleshootingMessageSchema),
-        controllers.troubleshootingController.handle.bind(
-            controllers.troubleshootingController
-        )
+        controller.sendMessage
     );
 
     router.get(
         "/troubleshooting/conversations",
-        controllers.conversationController.list
+        controller.listConversations
     );
 
     router.get(
         "/troubleshooting/conversations/:sessionId",
-        controllers.conversationController.getBySessionId
+        controller.getConversationBySessionId
     );
 
     router.patch(
         "/troubleshooting/conversations/:sessionId/draft",
         validate(updateTroubleshootingDraftSchema),
-        controllers.conversationController.updateDraft
+        controller.updateDraft
     );
 
     router.post(
         "/troubleshooting/conversations/:sessionId/service-request",
         validate(submitTroubleshootingServiceRequestSchema),
-        controllers.conversationController.submitServiceRequest
+        controller.submitServiceRequest
     );
 
     return router;

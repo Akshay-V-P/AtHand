@@ -23,6 +23,7 @@ export const createPaymentRoutes = (
     router.get("/admin/finances/summary", adminAuthMiddleware.execute, controller.getFinancialSummary);
     router.get("/admin/finances/ledger", adminAuthMiddleware.execute, controller.getCommissionLedger);
     router.get("/admin/finances/top-providers", adminAuthMiddleware.execute, controller.getTopProviders);
+    router.get("/admin/finances/report", adminAuthMiddleware.execute, controller.getFinanceReport);
 
     // Order and payment query routes
     router.get("/order/:orderId", authMiddleware.execute, controller.getPaymentsByOrder);

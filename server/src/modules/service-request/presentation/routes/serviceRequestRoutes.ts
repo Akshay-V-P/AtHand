@@ -1,28 +1,23 @@
 import { Router } from "express";
-import { ServiceRequestControllerType } from "../../container";
-import { authMiddleware } from "../../../auth/container";
+import { AuthMiddleware } from "../../../auth/presentation/middlewares/AuthMiddleware";
+import { ActiveProviderMiddleware } from "../../../auth/presentation/middlewares/ActiveProviderMiddleware";
+import { ServiceRequestController } from "../controllers/ServiceRequestController";
 
-export const createServiceRequestRoutes = (controllers: ServiceRequestControllerType) => {
+export const createServiceRequestRoutes = (
+    controller: ServiceRequestController,
+    authMiddleware: AuthMiddleware,
+    activeProviderMiddleware: ActiveProviderMiddleware
+) => {
     const router = Router();
-    const {
-        createController,
-        updateController,
-        cancelController,
-        getServiceRequestController,
-        getServiceRequestsController,
-        getNearbyServiceRequestsController
-    } = controllers;
 
-    
     router.use(authMiddleware.execute);
 
-    
-    router.get('/nearby', getNearbyServiceRequestsController.getNearby);
-    router.post('/', createController.create);
-    router.get('/', getServiceRequestsController.list);
-    router.get('/:id', getServiceRequestController.get);
-    router.patch('/:id', updateController.update);
-    router.patch('/:id/cancel', cancelController.cancel);
+    router.get('/nearby', activeProviderMiddleware.execute, controller.getNearby);
+    router.post('/', controller.create);
+    router.get('/', controller.list);
+    router.get('/:id', controller.get);
+    router.patch('/:id', controller.update);
+    router.patch('/:id/cancel', controller.cancel);
 
     return router;
 };

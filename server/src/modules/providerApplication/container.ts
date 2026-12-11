@@ -14,20 +14,13 @@ import { ProviderDraftRepository } from "../provider/infrastructure/database/rep
 import { ProviderRepository } from "../provider/infrastructure/database/repositories/ProviderRepository"
 import { CategoryRepository } from "../category/infrastructure/database/repositories/CategroryRepository"
 import { S3UploadUrlService } from "../provider/infrastructure/services/S3UrlService"
-import { CreateProviderController } from "./presentation/controllers/createProvider/CreateProviderController"
-import { UploadDocumentController } from "./presentation/controllers/documentControllers/UploadDocumentController"
-import { GetProviderDraftController } from "./presentation/controllers/draftControllers/GetProviderDraftController"
-import { UploadDraftController } from "./presentation/controllers/draftControllers/UploadDraftController"
-import { CreateFileUploadUrlController } from "./presentation/controllers/fileUpload/CreateFileUploadUrlController"
-import { GetProviderController } from "./presentation/controllers/getProvider/GetProviderController"
-import { GetAllCategoriesController } from "./presentation/controllers/categoryControllers/GetAllCategoriesController"
-import { GetDisplayImageUrlController } from "./presentation/controllers/imageUrlController/GetDisplayImageUrlController"
-import { UpdateProviderController } from "./presentation/controllers/updateProvider/UpdateProviderController"
+import { ProviderApplicationController } from "./presentation/controllers/ProviderApplicationController"
 import { createProviderApplicationRoute } from "./presentation/routes/providerApplication.routes"
 import { createProviderSchema } from "./presentation/validators/createProvider.schema"
 import { uploadDocumentSchema } from "./presentation/validators/uploadDocument.schema"
 import { updateProviderDraftSchema } from "./presentation/validators/uploadProviderDraft.schema"
 import { UserRepository } from "../auth/infrastructure/database/repositories/UserRepository"
+import { authMiddleware } from "../auth/container"
 import { eventBus } from "../../shared/events"
 
 const providerRepository = new ProviderRepository()
@@ -50,27 +43,17 @@ const updateProviderUsecase = new UpdateProviderUsecase(providerRepository, cate
 const getAllCategoriesUsecase = new GetAllCategoriesUsecase(categoryRepository)
 
 
-const createProviderController = new CreateProviderController(createProviderUsecase)
-const uploadDocumentController = new UploadDocumentController(uploadDocumentUsecase)
-const uploadDraftController = new UploadDraftController(uploadBusinessDetailsUsecase)
-const createUploadUrlController = new CreateFileUploadUrlController(createUploadUrlUsecase)
-const getProviderDraftController = new GetProviderDraftController(getProviderDraftUsecase)
-const getProviderController = new GetProviderController(getProviderUsecase)
-const getDisplayImageUrlController = new GetDisplayImageUrlController(getDisplayImageUrlUsecase)
-const updateProviderController = new UpdateProviderController(updateProviderUsecase)
-const getAllCategoriesController = new GetAllCategoriesController(getAllCategoriesUsecase)
-
-const provAppControllers = {
-    createProviderController,
-    uploadDocumentController,
-    uploadDraftController,
-    createUploadUrlController,
-    getProviderDraftController,
-    getProviderController,
-    getDisplayImageUrlController,
-    updateProviderController,
-    getAllCategoriesController,
-}
+const providerApplicationController = new ProviderApplicationController(
+    createProviderUsecase,
+    uploadDocumentUsecase,
+    uploadBusinessDetailsUsecase,
+    createUploadUrlUsecase,
+    getProviderDraftUsecase,
+    getProviderUsecase,
+    getAllCategoriesUsecase,
+    getDisplayImageUrlUsecase,
+    updateProviderUsecase
+)
 
 const providerMiddlewares = {
     validateuploadDocument: validate(uploadDocumentSchema),
@@ -78,7 +61,10 @@ const providerMiddlewares = {
     validateUploadProviderDraft: validate(updateProviderDraftSchema)
 }
 
-export type ProvAppController = typeof provAppControllers
 export type ProvAppMiddlewares = typeof providerMiddlewares
 
-export const provAppRoutes = createProviderApplicationRoute(provAppControllers, providerMiddlewares)
+export const provAppRoutes = createProviderApplicationRoute(
+    providerApplicationController,
+    providerMiddlewares,
+    authMiddleware
+)

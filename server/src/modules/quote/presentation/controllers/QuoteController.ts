@@ -50,9 +50,18 @@ export class QuoteController {
 
     getByProviderId = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
+            const requestedProviderId = String(req.params.providerId);
+            if (
+                req.provider?.id &&
+                requestedProviderId !== req.provider.id &&
+                requestedProviderId !== req.provider.userId
+            ) {
+                ResponseHandler.error(res, HttpStatus.FORBIDDEN, "Forbidden: Cannot view another provider's quotes");
+                return;
+            }
             const page = parseInt(req.query.page as string) || 1;
             const limit = parseInt(req.query.limit as string) || 50;
-            const result = await this.getProviderQuotesUseCase.execute({ providerId: String(req.params.providerId), page, limit });
+            const result = await this.getProviderQuotesUseCase.execute({ providerId: requestedProviderId, page, limit });
             ResponseHandler.success(res, HttpStatus.OK, "Quotes retrieved successfully", result);
         } catch (error) {
             next(error);

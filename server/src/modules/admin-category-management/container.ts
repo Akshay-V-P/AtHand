@@ -6,12 +6,7 @@ import { UpdateCategoryUsecase } from "../category/application/usecases/UpdateCa
 import { CategoryMangementRepository } from "../category/infrastructure/database/repositories/CategoryMangementRepository";
 import { CategoryRepository } from "../category/infrastructure/database/repositories/CategroryRepository";
 import { GetAllCategoriesUsecase } from "./application/usecases/GetAllCategoriesUsecase";
-import { BlockCategoryController } from "./presentation/controllers/category-controllers/BlockCategoryController";
-import { CreateCategoryController } from "./presentation/controllers/category-controllers/CreateCategoryController";
-import { GetAllCategoriesController } from "./presentation/controllers/category-controllers/GetAllCategoriesController";
-import { GetCategoryController } from "./presentation/controllers/category-controllers/GetCategoryController";
-import { UnblockCategoryController } from "./presentation/controllers/category-controllers/UnblockCategoryController";
-import { UpdateCategoryController } from "./presentation/controllers/category-controllers/UpdateCategoryController";
+import { AdminCategoryController } from "./presentation/controllers/AdminCategoryController";
 import { createAdminCategoryRoutes } from "./presentation/routes/adminCategory.routes";
 import { adminAuthMiddleware } from "../auth/container";
 
@@ -28,21 +23,13 @@ const getAllCategoriesUsecase = new GetAllCategoriesUsecase(categoryMangementRep
 const blockCategoryUsecase = new BlockCategoryUsecase(categoryRepository)
 const unblockCategoryUsecase = new UnblockCategoryUsecase(categoryRepository)
 
-const createCategoryController = new CreateCategoryController(createCategoryUsecase)
-const getCategoryController = new GetCategoryController(getCategoryUsecase)
-const updateCategoryController = new UpdateCategoryController(updateCategoryUsecase)
-const getAllCategoriesController = new GetAllCategoriesController(getAllCategoriesUsecase)
-const blockCategoryController = new BlockCategoryController(blockCategoryUsecase)
-const unblockCategoryController = new UnblockCategoryController(unblockCategoryUsecase)
+const adminCategoryController = new AdminCategoryController(
+    createCategoryUsecase,
+    getCategoryUsecase,
+    updateCategoryUsecase,
+    getAllCategoriesUsecase,
+    blockCategoryUsecase,
+    unblockCategoryUsecase
+)
 
-const categoryControllers = {
-    createCategoryController,
-    getCategoryController,
-    updateCategoryController,
-    getAllCategoriesController,
-    blockCategoryController,
-    unblockCategoryController,
-}
-
-export type CategoryControllerType = typeof categoryControllers
-export const categoryAdminRoutes = createAdminCategoryRoutes(categoryControllers, adminAuthMiddleware)
+export const categoryAdminRoutes = createAdminCategoryRoutes(adminCategoryController, adminAuthMiddleware)

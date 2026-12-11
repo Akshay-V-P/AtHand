@@ -13,18 +13,7 @@ import { GetWalletTransactionByIdUseCase } from "./application/usecases/GetWalle
 import { GetWalletTransactionsUseCase } from "./application/usecases/GetWalletTransactionsUseCase";
 import { WalletRepositoryImpl } from "./infrastructure/database/repositories/WalletRepositoryImpl";
 import { WalletTransactionRepositoryImpl } from "./infrastructure/database/repositories/WalletTransactionRepositoryImpl";
-import { BlockWalletController } from "./presentation/controllers/BlockWallet.controller";
-import { CreateWalletController } from "./presentation/controllers/CreateWallet.controller";
-import { GetCustomerWalletController } from "./presentation/controllers/GetCustomerWallet.controller";
-import { GetCustomerWalletTransactionsController } from "./presentation/controllers/GetCustomerWalletTransactions.controller";
-import { GetProviderWalletController } from "./presentation/controllers/GetProviderWallet.controller";
-import { GetProviderWalletTransactionsController } from "./presentation/controllers/GetProviderWalletTransactions.controller";
-import { GetWalletController } from "./presentation/controllers/GetWallet.controller";
-import { UnblockWalletController } from "./presentation/controllers/UnblockWallet.Controller";
-import { UpdateWalletBalanceController } from "./presentation/controllers/UpdateWalletBalance.controller";
-import { CreateWalletTransactionController } from "./presentation/controllers/CreateWalletTransaction.controller";
-import { GetWalletTransactionByIdController } from "./presentation/controllers/GetWalletTransactionById.controller";
-import { GetWalletTransactionsController } from "./presentation/controllers/GetWalletTransactions.controller";
+import { WalletController } from "./presentation/controllers/WalletController";
 import { createWalletRoutes } from "./presentation/routes/WalletRoutes";
 import { eventBus } from "../../shared/events";
 
@@ -55,49 +44,19 @@ const getWalletTransactionsUseCase = new GetWalletTransactionsUseCase(
   walletTransactionRepository
 );
 
-const createWalletController = new CreateWalletController(createWalletUsecase);
-const getWalletController = new GetWalletController(getWalletUsecase);
-const updateWalletBalanceController = new UpdateWalletBalanceController(updateWalletUsecase);
-const blockWalletController = new BlockWalletController(blockWalletUsecase);
-const unblockWalletController = new UnblockWalletController(unblockWalletUsecase);
-
-const getCustomerWalletController = new GetCustomerWalletController(getCustomerWalletUseCase);
-const getProviderWalletController = new GetProviderWalletController(getProviderWalletUseCase);
-const getCustomerWalletTransactionsController = new GetCustomerWalletTransactionsController(
+const walletController = new WalletController(
+  createWalletUsecase,
+  getWalletUsecase,
+  updateWalletUsecase,
+  blockWalletUsecase,
+  unblockWalletUsecase,
+  getCustomerWalletUseCase,
+  getProviderWalletUseCase,
+  createWalletTransactionUseCase,
+  getWalletTransactionByIdUseCase,
   getWalletTransactionsUseCase
 );
-const getProviderWalletTransactionsController = new GetProviderWalletTransactionsController(
-  getWalletTransactionsUseCase,
-  getProviderWalletUseCase
-);
-
-const createWalletTransactionController = new CreateWalletTransactionController(
-  createWalletTransactionUseCase
-);
-const getWalletTransactionByIdController = new GetWalletTransactionByIdController(
-  getWalletTransactionByIdUseCase
-);
-const getWalletTransactionsController = new GetWalletTransactionsController(
-  getWalletTransactionsUseCase
-);
-
-const controllers = {
-  createWalletController,
-  getWalletController,
-  getCustomerWalletController,
-  getProviderWalletController,
-  getCustomerWalletTransactionsController,
-  getProviderWalletTransactionsController,
-  updateWalletBalanceController,
-  blockWalletController,
-  unblockWalletController,
-  createWalletTransactionController,
-  getWalletTransactionByIdController,
-  getWalletTransactionsController,
-};
-
-export type WalletControllersType = typeof controllers;
 
 export { walletRepository, walletTransactionRepository, createWalletTransactionUseCase };
-export const walletRoutes = createWalletRoutes(controllers, authMiddleware);
+export const walletRoutes = createWalletRoutes(walletController, authMiddleware);
 

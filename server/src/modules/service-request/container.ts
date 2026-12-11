@@ -7,14 +7,9 @@ import { GetServiceRequestUseCase } from "./application/usecases/GetServiceReque
 import { GetUserServiceRequestsUseCase } from "./application/usecases/GetUserServiceRequestsUseCase";
 import { GetNearbyServiceRequestsUseCase } from "./application/usecases/GetNearbyServiceRequestsUseCase";
 
-import { CreateServiceRequestController } from "./presentation/controllers/CreateServiceRequestController";
-import { UpdateServiceRequestController } from "./presentation/controllers/UpdateServiceRequestController";
-import { CancelServiceRequestController } from "./presentation/controllers/CancelServiceRequestController";
-import { GetServiceRequestController } from "./presentation/controllers/GetServiceRequestController";
-import { GetServiceRequestsController } from "./presentation/controllers/GetServiceRequestsController";
-import { GetNearbyServiceRequestsController } from "./presentation/controllers/GetNearbyServiceRequestsController";
-
+import { ServiceRequestController } from "./presentation/controllers/ServiceRequestController";
 import { createServiceRequestRoutes } from "./presentation/routes/serviceRequestRoutes";
+import { authMiddleware, activeProviderMiddleware } from "../auth/container";
 import { eventBus } from "../../shared/events";
 
 const serviceRequestRepository = new ServiceRequestRepository();
@@ -27,22 +22,14 @@ const getServiceRequestUseCase = new GetServiceRequestUseCase(serviceRequestRepo
 const getUserServiceRequestsUseCase = new GetUserServiceRequestsUseCase(serviceRequestRepository);
 const getNearbyServiceRequestsUseCase = new GetNearbyServiceRequestsUseCase(serviceRequestRepository, providerRepository);
 
-const createController = new CreateServiceRequestController(createServiceRequestUseCase);
-const updateController = new UpdateServiceRequestController(updateServiceRequestUseCase);
-const cancelController = new CancelServiceRequestController(cancelServiceRequestUseCase);
-const getServiceRequestController = new GetServiceRequestController(getServiceRequestUseCase);
-const getServiceRequestsController = new GetServiceRequestsController(getUserServiceRequestsUseCase);
-const getNearbyServiceRequestsController = new GetNearbyServiceRequestsController(getNearbyServiceRequestsUseCase);
-
-const serviceRequestControllers = {
-    createController,
-    updateController,
-    cancelController,
-    getServiceRequestController,
-    getServiceRequestsController,
-    getNearbyServiceRequestsController
-};
+const serviceRequestController = new ServiceRequestController(
+    createServiceRequestUseCase,
+    updateServiceRequestUseCase,
+    cancelServiceRequestUseCase,
+    getServiceRequestUseCase,
+    getUserServiceRequestsUseCase,
+    getNearbyServiceRequestsUseCase
+);
 
 export { serviceRequestRepository, createServiceRequestUseCase };
-export type ServiceRequestControllerType = typeof serviceRequestControllers;
-export const serviceRequestRoutes = createServiceRequestRoutes(serviceRequestControllers);
+export const serviceRequestRoutes = createServiceRequestRoutes(serviceRequestController, authMiddleware, activeProviderMiddleware);

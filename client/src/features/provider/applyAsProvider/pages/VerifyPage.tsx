@@ -1,9 +1,10 @@
 import { BookOpen, Check, CheckCircle2, Clock, HeadphonesIcon, Hourglass, Search } from 'lucide-react'
 import { useAppSelector } from '../../../../hooks/storeHook'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 const VerifyPage = () => {
     const provider = useAppSelector((state) => state.provider)
+    const navigate = useNavigate()
     
     return (
       provider.status == "ACTIVE"?
@@ -66,7 +67,11 @@ const VerifyPage = () => {
             </div>
 
             {/* Action Button */}
-            <button className="px-8 py-2.5 border-2 border-indigo-200 text-indigo-700 font-medium rounded-lg hover:bg-indigo-50 transition-colors">
+            <button
+              type="button"
+              onClick={() => navigate("/provider/dashboard")}
+              className="px-8 py-2.5 border-2 border-indigo-200 text-indigo-700 font-medium rounded-lg hover:bg-indigo-50 transition-colors cursor-pointer"
+            >
               Go to Dashboard
             </button>
           </div>

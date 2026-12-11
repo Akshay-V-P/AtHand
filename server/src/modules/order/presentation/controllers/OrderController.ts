@@ -99,12 +99,29 @@ export class OrderController {
         }
     };
 
+    private resolveScopedProviderId(req: Request): string {
+        const requestedId = typeof req.query.providerId === "string" ? req.query.providerId.trim() : "";
+        if (req.provider?.id) {
+            if (
+                requestedId &&
+                requestedId !== req.provider.id &&
+                requestedId !== req.provider.userId
+            ) {
+                throw new AppError("Forbidden: Cannot access another provider's records", HttpStatus.FORBIDDEN);
+            }
+            return req.provider.id;
+        }
+        const fallbackId = requestedId || req.user?.id || "";
+        if (!fallbackId) {
+            throw new AppError("Provider identifier required", HttpStatus.BAD_REQUEST);
+        }
+        return fallbackId;
+    }
+
     getProviderOrders = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const providerId = (req.query.providerId as string) || req.user?.id;
-            if (!providerId) throw new AppError("Provider identifier required", HttpStatus.BAD_REQUEST);
+            const providerId = this.resolveScopedProviderId(req);
 
-            
             const page = parseInt(req.query.page as string) || 1;
             const limit = parseInt(req.query.limit as string) || 20;
             const status = req.query.status as string;
@@ -273,8 +290,7 @@ export class OrderController {
 
     getProviderReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const providerId = (req.query.providerId as string) || req.user?.id;
-            if (!providerId) throw new AppError("Provider identifier required", HttpStatus.BAD_REQUEST);
+            const providerId = this.resolveScopedProviderId(req);
 
             const page = parseInt(req.query.page as string, 10) || 1;
             const limit = parseInt(req.query.limit as string, 10) || 10;

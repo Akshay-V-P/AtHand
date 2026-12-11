@@ -15,6 +15,7 @@ import { PayOrderWithWalletUseCase } from "./application/usecases/PayOrderWithWa
 import { GetFinancialSummaryUseCase } from "./application/usecases/GetFinancialSummaryUseCase";
 import { GetCommissionLedgerUseCase } from "./application/usecases/GetCommissionLedgerUseCase";
 import { GetTopProvidersUseCase } from "./application/usecases/GetTopProvidersUseCase";
+import { GetAdminFinanceReportUseCase } from "./application/usecases/GetAdminFinanceReportUseCase";
 
 import { PaymentController } from "./presentation/controllers/PaymentController";
 import { createPaymentRoutes } from "./presentation/payment.routes";
@@ -105,6 +106,7 @@ const payOrderWithWalletUseCase = new PayOrderWithWalletUseCase(
 const getFinancialSummaryUseCase = new GetFinancialSummaryUseCase(commissionLedgerRepository);
 const getCommissionLedgerUseCase = new GetCommissionLedgerUseCase(commissionLedgerRepository);
 const getTopProvidersUseCase = new GetTopProvidersUseCase(commissionLedgerRepository);
+const getAdminFinanceReportUseCase = new GetAdminFinanceReportUseCase(commissionLedgerRepository);
 
 const getPaymentByIdUseCase = new GetPaymentByIdUseCase(paymentRepository);
 const getPaymentsByOrderUseCase = new GetPaymentsByOrderUseCase(paymentRepository, orderRepository);
@@ -122,7 +124,8 @@ const paymentController = new PaymentController(
     payOrderWithWalletUseCase,
     getFinancialSummaryUseCase,
     getCommissionLedgerUseCase,
-    getTopProvidersUseCase
+    getTopProvidersUseCase,
+    getAdminFinanceReportUseCase
 );
 
 // Routes
@@ -140,4 +143,5 @@ export {
     getFinancialSummaryUseCase,
     getCommissionLedgerUseCase,
     getTopProvidersUseCase,
+    getAdminFinanceReportUseCase,
 };

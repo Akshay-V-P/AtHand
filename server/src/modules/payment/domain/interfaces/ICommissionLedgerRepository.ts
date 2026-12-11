@@ -69,6 +69,38 @@ export interface PaginatedTopProvidersResult {
     totalPages: number;
 }
 
+export type AdminFinanceReportScope = "all" | "ledger" | "providers";
+
+export interface CommissionLedgerReportFilter {
+    categoryId?: string;
+    providerId?: string;
+    status?: string;
+    startDate?: Date;
+    endDate?: Date;
+    search?: string;
+    maxRows?: number;
+}
+
+export interface TopProvidersReportFilter {
+    startDate?: Date;
+    endDate?: Date;
+    search?: string;
+    sortBy?: TopProvidersSortBy;
+    maxRows?: number;
+}
+
+export interface ReportLedgerResult {
+    items: PlatformCommissionLedger[];
+    total: number;
+    truncated: boolean;
+}
+
+export interface ReportTopProvidersResult {
+    items: TopProviderSummary[];
+    total: number;
+    truncated: boolean;
+}
+
 export interface ICommissionLedgerRepository {
     create(data: Omit<PlatformCommissionLedger, "id">): Promise<PlatformCommissionLedger>;
     findById(id: string): Promise<PlatformCommissionLedger | null>;
@@ -77,6 +109,8 @@ export interface ICommissionLedgerRepository {
     findByPaymentId(paymentId: string): Promise<PlatformCommissionLedger | null>;
     update(id: string, data: Partial<PlatformCommissionLedger>): Promise<PlatformCommissionLedger | null>;
     findAll(filter: CommissionLedgerFilter): Promise<PaginatedCommissionLedgerResult>;
+    findAllForReport(filter: CommissionLedgerReportFilter): Promise<ReportLedgerResult>;
     getFinancialSummary(startDate?: Date, endDate?: Date): Promise<PlatformFinancialSummary>;
     getTopProviders(filter: TopProvidersFilter): Promise<PaginatedTopProvidersResult>;
+    getTopProvidersForReport(filter: TopProvidersReportFilter): Promise<ReportTopProvidersResult>;
 }

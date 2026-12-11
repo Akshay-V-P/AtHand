@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
 import { GetPublicCategoriesUsecase } from "./application/usecases/GetPublicCategoriesUsecase";
-import { GetPublicCategoriesController } from "./presentation/controllers/GetPublicCategoriesController";
+import { CategoryController } from "./presentation/controllers/CategoryController";
 import { ICategoryRepository, PublicCategoryItem } from "./domain/repositories/ICategoryRepository";
 
 function createMockResponse() {
@@ -50,7 +50,7 @@ describe("Public Categories Test Suite", () => {
         assert.strictEqual(result[0].expertCount, 12);
     });
 
-    test("2. GetPublicCategoriesController responds 200 with category list", async () => {
+    test("2. CategoryController.getPublicCategories responds 200 with category list", async () => {
         const categories: PublicCategoryItem[] = [
             { id: "cat_1", name: "Appliances", slug: "appliances", expertCount: 3 },
         ];
@@ -58,11 +58,11 @@ describe("Public Categories Test Suite", () => {
             findActivePublicCategories: async () => categories,
         } as unknown as ICategoryRepository);
 
-        const controller = new GetPublicCategoriesController(usecase);
+        const controller = new CategoryController({} as any, usecase);
         const res = createMockResponse();
         let nextErr: unknown;
 
-        await controller.handle({} as any, res, (err) => {
+        await controller.getPublicCategories({} as any, res, (err) => {
             nextErr = err;
         });
 

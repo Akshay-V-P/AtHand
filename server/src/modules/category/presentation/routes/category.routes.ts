@@ -1,18 +1,18 @@
 import { Router } from "express";
-import { CategoryControllerType } from "../../container";
+import { CategoryController } from "../controllers/CategoryController";
 import { CATEGORY_ROUTES } from "../constants/CATEGORY_ROUTES";
 
-export const createCategoryRoutes = (controllers: CategoryControllerType): Router => {
+export const createCategoryRoutes = (controller: CategoryController): Router => {
     const router = Router();
 
     router.get(
         CATEGORY_ROUTES.ACTIVE_DROPDOWN,
-        controllers.getAllCategoryController.handle
+        controller.getAllActiveDropdown
     );
 
     router.get(
         CATEGORY_ROUTES.PUBLIC,
-        controllers.getPublicCategoriesController.handle
+        controller.getPublicCategories
     );
 
     return router;

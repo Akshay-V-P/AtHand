@@ -11,7 +11,7 @@ import { GetProviderReviewsUseCase } from "./application/usecases/GetProviderRev
 import { ReplyToOrderReviewUseCase } from "./application/usecases/ReplyToOrderReviewUseCase";
 import { OrderController } from "./presentation/controllers/OrderController";
 import { createOrderRoutes } from "./presentation/order.routes";
-import { authMiddleware } from "../auth/container";
+import { authMiddleware, activeProviderMiddleware } from "../auth/container";
 import { QuoteRepository } from "../quote/infrastructure/database/repositories/QuoteRepository";
 import { ServiceRequestRepository } from "../service-request/infrastructure/database/repositories/ServiceRequestRepository";
 import { providerRepository } from "../provider/container";
@@ -47,4 +47,4 @@ const orderController = new OrderController(
 );
 
 export { orderRepository, processOrderPaymentUseCase };
-export const orderRoutes = createOrderRoutes(orderController, authMiddleware);
+export const orderRoutes = createOrderRoutes(orderController, authMiddleware, activeProviderMiddleware);

@@ -5,11 +5,15 @@ import { PayOrderWithWalletUseCase } from "./application/usecases/PayOrderWithWa
 import { PlatformCommissionLedger } from "./domain/entities/PlatformCommissionLedger";
 import {
     CommissionLedgerFilter,
+    CommissionLedgerReportFilter,
     ICommissionLedgerRepository,
     PaginatedCommissionLedgerResult,
     PaginatedTopProvidersResult,
     PlatformFinancialSummary,
+    ReportLedgerResult,
+    ReportTopProvidersResult,
     TopProvidersFilter,
+    TopProvidersReportFilter,
     TopProviderSummary,
 } from "./domain/interfaces/ICommissionLedgerRepository";
 import { IPaymentRepository } from "./domain/interfaces/IPaymentRepository";
@@ -98,6 +102,11 @@ class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository 
         return { items, total: items.length, page: 1, totalPages: 1 };
     }
 
+    async findAllForReport(_filter: CommissionLedgerReportFilter): Promise<ReportLedgerResult> {
+        const items = Array.from(this.ledgers.values());
+        return { items, total: items.length, truncated: false };
+    }
+
     async getFinancialSummary(_startDate?: Date, _endDate?: Date): Promise<PlatformFinancialSummary> {
         let gross = 0;
         let comm = 0;
@@ -167,6 +176,11 @@ class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository 
             page: filter.page || 1,
             totalPages: Math.ceil(items.length / (filter.limit || 10)) || 1,
         };
+    }
+
+    async getTopProvidersForReport(filter: TopProvidersReportFilter): Promise<ReportTopProvidersResult> {
+        const res = await this.getTopProviders({ ...filter, page: 1, limit: 5000 });
+        return { items: res.items, total: res.total, truncated: false };
     }
 }
 

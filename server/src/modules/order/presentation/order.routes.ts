@@ -1,8 +1,13 @@
 import { Router } from "express";
 import { OrderController } from "./controllers/OrderController";
 import { AuthMiddleware } from "../../auth/presentation/middlewares/AuthMiddleware";
+import { ActiveProviderMiddleware } from "../../auth/presentation/middlewares/ActiveProviderMiddleware";
 
-export const createOrderRoutes = (controller: OrderController, authMiddleware: AuthMiddleware): Router => {
+export const createOrderRoutes = (
+    controller: OrderController,
+    authMiddleware: AuthMiddleware,
+    activeProviderMiddleware: ActiveProviderMiddleware
+): Router => {
     const router = Router();
 
     // All order operations require authentication
@@ -13,8 +18,8 @@ export const createOrderRoutes = (controller: OrderController, authMiddleware: A
 
     // Order queries
     router.get('/customer/orders', controller.getCustomerOrders);
-    router.get('/provider/orders', controller.getProviderOrders);
-    router.get('/provider/reviews', controller.getProviderReviews);
+    router.get('/provider/orders', activeProviderMiddleware.execute, controller.getProviderOrders);
+    router.get('/provider/reviews', activeProviderMiddleware.execute, controller.getProviderReviews);
     router.get('/by-request/:requestId', controller.getOrderByRequestId);
     router.get('/:id', controller.getOrderById);
 

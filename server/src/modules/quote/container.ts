@@ -8,6 +8,7 @@ import { GetProviderQuotesUseCase } from "./application/usecases/GetProviderQuot
 import { GetQuotesByRequestIdUseCase } from "./application/usecases/GetQuotesByRequestIdUseCase";
 import { QuoteController } from "./presentation/controllers/QuoteController";
 import { createQuoteRoutes } from "./presentation/routes/quote.routes";
+import { authMiddleware, activeProviderMiddleware } from "../auth/container";
 import { eventBus } from "../../shared/events";
 
 const quoteRepository = new QuoteRepository();
@@ -34,4 +35,4 @@ const quoteController = new QuoteController(
 );
 
 export { quoteRepository };
-export const quoteRoutes = createQuoteRoutes(quoteController);
+export const quoteRoutes = createQuoteRoutes(quoteController, authMiddleware, activeProviderMiddleware);

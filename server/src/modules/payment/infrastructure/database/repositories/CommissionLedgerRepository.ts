@@ -1,11 +1,16 @@
 import {
     CommissionLedgerFilter,
+    CommissionLedgerReportFilter,
     ICommissionLedgerRepository,
     PaginatedCommissionLedgerResult,
     PaginatedTopProvidersResult,
     PlatformFinancialSummary,
+    ReportLedgerResult,
+    ReportTopProvidersResult,
     TopProvidersFilter,
+    TopProvidersReportFilter,
     TopProvidersSortBy,
+    TopProviderSummary,
 } from "../../../domain/interfaces/ICommissionLedgerRepository";
 import { CommissionChargeType, PlatformCommissionLedger } from "../../../domain/entities/PlatformCommissionLedger";
 import { PlatformCommissionLedgerModel } from "../models/PlatformCommissionLedgerModel";
@@ -16,6 +21,11 @@ const SORT_FIELD_MAP: Record<TopProvidersSortBy, Record<string, 1 | -1>> = {
     grossAmount: { totalGrossAmount: -1, totalProviderEarnings: -1, _id: 1 },
     totalOrders: { totalOrders: -1, totalProviderEarnings: -1, _id: 1 },
 };
+
+const DEFAULT_MAX_REPORT_ROWS = 5000;
+
+const escapeRegex = (value: string): string =>
+    value.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const roundCurrency = (value: number | undefined): number =>
     Math.round((value || 0) * 100) / 100;
@@ -114,8 +124,8 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
         return updated ? this.mapToEntity(updated) : null;
     }
 
-    async findAll(filter: CommissionLedgerFilter): Promise<PaginatedCommissionLedgerResult> {
-        const query: any = {};
+    private buildLedgerMatchQuery(filter: Omit<CommissionLedgerFilter, "page" | "limit">): Record<string, any> {
+        const query: Record<string, any> = {};
 
         if (filter.categoryId) {
             query.categoryId = filter.categoryId;
@@ -139,12 +149,19 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
             }
         }
 
-        if (filter.search) {
+        if (filter.search && filter.search.trim()) {
+            const regex = { $regex: escapeRegex(filter.search), $options: "i" };
             query.$or = [
-                { orderNumber: { $regex: filter.search, $options: "i" } },
-                { categoryName: { $regex: filter.search, $options: "i" } },
+                { orderNumber: regex },
+                { categoryName: regex },
             ];
         }
+
+        return query;
+    }
+
+    async findAll(filter: CommissionLedgerFilter): Promise<PaginatedCommissionLedgerResult> {
+        const query = this.buildLedgerMatchQuery(filter);
 
         const page = Math.max(1, filter.page || 1);
         const limit = Math.max(1, Math.min(100, filter.limit || 10));
@@ -164,6 +181,25 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
             total,
             page,
             totalPages: Math.ceil(total / limit) || 1,
+        };
+    }
+
+    async findAllForReport(filter: CommissionLedgerReportFilter): Promise<ReportLedgerResult> {
+        const query = this.buildLedgerMatchQuery(filter);
+        const maxRows = Math.max(1, Math.min(DEFAULT_MAX_REPORT_ROWS, filter.maxRows || DEFAULT_MAX_REPORT_ROWS));
+
+        const [docs, total] = await Promise.all([
+            PlatformCommissionLedgerModel.find(query)
+                .sort({ createdAt: -1 })
+                .limit(maxRows)
+                .exec(),
+            PlatformCommissionLedgerModel.countDocuments(query).exec(),
+        ]);
+
+        return {
+            items: docs.map((d) => this.mapToEntity(d)),
+            total,
+            truncated: total > docs.length,
         };
     }
 
@@ -221,17 +257,13 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
         };
     }
 
-    async getTopProviders(filter: TopProvidersFilter): Promise<PaginatedTopProvidersResult> {
+    private buildTopProvidersPipeline(filter: Omit<TopProvidersFilter, "page" | "limit">): any[] {
         const match: Record<string, any> = {};
         if (filter.startDate || filter.endDate) {
             match.createdAt = {};
             if (filter.startDate) match.createdAt.$gte = filter.startDate;
             if (filter.endDate) match.createdAt.$lte = filter.endDate;
         }
-
-        const page = Math.max(1, filter.page || 1);
-        const limit = Math.max(1, Math.min(50, filter.limit || 10));
-        const skip = (page - 1) * limit;
 
         const pipeline: any[] = [];
         if (Object.keys(match).length > 0) {
@@ -296,8 +328,7 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
         );
 
         if (filter.search && filter.search.trim()) {
-            const escaped = filter.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            const regex = { $regex: escaped, $options: "i" };
+            const regex = { $regex: escapeRegex(filter.search), $options: "i" };
             pipeline.push({
                 $match: {
                     $or: [
@@ -315,30 +346,71 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
             SORT_FIELD_MAP.providerEarnings;
         pipeline.push({ $sort: sortStage });
 
+        return pipeline;
+    }
+
+    private mapTopProviderItem(item: any): TopProviderSummary {
+        const totalGrossAmount = roundCurrency(item.totalGrossAmount);
+        const totalCommissionAmount = roundCurrency(item.totalCommissionAmount);
+        const totalProviderEarnings = roundCurrency(item.totalProviderEarnings);
+        const totalRefundedAmount = roundCurrency(item.totalRefundedAmount);
+        const effectiveCommissionRate =
+            totalGrossAmount > 0
+                ? Math.round((totalCommissionAmount / totalGrossAmount) * 1000) / 10
+                : 0;
+
+        return {
+            providerId: item.providerId,
+            providerUserId: item.providerUserId,
+            businessName: item.businessName || "Unknown Provider",
+            contactPerson: item.contactPerson,
+            email: item.email,
+            profilePhotoUrl: item.profilePhotoUrl,
+            city: item.city,
+            status: item.status,
+            totalOrders: item.totalOrders || 0,
+            totalGrossAmount,
+            totalProviderEarnings,
+            totalCommissionAmount,
+            totalRefundedAmount,
+            effectiveCommissionRate,
+        };
+    }
+
+    private buildTopProviderProjectionStage(): Record<string, any> {
+        return {
+            $project: {
+                _id: 0,
+                providerId: { $toString: "$_id" },
+                providerUserId: { $toString: "$providerUserId" },
+                businessName: 1,
+                contactPerson: 1,
+                email: 1,
+                profilePhotoUrl: 1,
+                city: 1,
+                status: 1,
+                totalOrders: 1,
+                totalGrossAmount: 1,
+                totalProviderEarnings: 1,
+                totalCommissionAmount: 1,
+                totalRefundedAmount: 1,
+            },
+        };
+    }
+
+    async getTopProviders(filter: TopProvidersFilter): Promise<PaginatedTopProvidersResult> {
+        const page = Math.max(1, filter.page || 1);
+        const limit = Math.max(1, Math.min(50, filter.limit || 10));
+        const skip = (page - 1) * limit;
+
+        const pipeline = this.buildTopProvidersPipeline(filter);
         pipeline.push({
             $facet: {
                 metadata: [{ $count: "total" }],
                 items: [
                     { $skip: skip },
                     { $limit: limit },
-                    {
-                        $project: {
-                            _id: 0,
-                            providerId: { $toString: "$_id" },
-                            providerUserId: { $toString: "$providerUserId" },
-                            businessName: 1,
-                            contactPerson: 1,
-                            email: 1,
-                            profilePhotoUrl: 1,
-                            city: 1,
-                            status: 1,
-                            totalOrders: 1,
-                            totalGrossAmount: 1,
-                            totalProviderEarnings: 1,
-                            totalCommissionAmount: 1,
-                            totalRefundedAmount: 1,
-                        },
-                    },
+                    this.buildTopProviderProjectionStage(),
                 ],
             },
         });
@@ -347,39 +419,35 @@ export class CommissionLedgerRepository implements ICommissionLedgerRepository {
         const total = aggregated?.metadata?.[0]?.total || 0;
         const rawItems = aggregated?.items || [];
 
-        const items = rawItems.map((item: any) => {
-            const totalGrossAmount = roundCurrency(item.totalGrossAmount);
-            const totalCommissionAmount = roundCurrency(item.totalCommissionAmount);
-            const totalProviderEarnings = roundCurrency(item.totalProviderEarnings);
-            const totalRefundedAmount = roundCurrency(item.totalRefundedAmount);
-            const effectiveCommissionRate =
-                totalGrossAmount > 0
-                    ? Math.round((totalCommissionAmount / totalGrossAmount) * 1000) / 10
-                    : 0;
-
-            return {
-                providerId: item.providerId,
-                providerUserId: item.providerUserId,
-                businessName: item.businessName || "Unknown Provider",
-                contactPerson: item.contactPerson,
-                email: item.email,
-                profilePhotoUrl: item.profilePhotoUrl,
-                city: item.city,
-                status: item.status,
-                totalOrders: item.totalOrders || 0,
-                totalGrossAmount,
-                totalProviderEarnings,
-                totalCommissionAmount,
-                totalRefundedAmount,
-                effectiveCommissionRate,
-            };
-        });
-
         return {
-            items,
+            items: rawItems.map((item: any) => this.mapTopProviderItem(item)),
             total,
             page,
             totalPages: Math.ceil(total / limit) || 1,
+        };
+    }
+
+    async getTopProvidersForReport(filter: TopProvidersReportFilter): Promise<ReportTopProvidersResult> {
+        const maxRows = Math.max(1, Math.min(DEFAULT_MAX_REPORT_ROWS, filter.maxRows || DEFAULT_MAX_REPORT_ROWS));
+        const pipeline = this.buildTopProvidersPipeline(filter);
+        pipeline.push({
+            $facet: {
+                metadata: [{ $count: "total" }],
+                items: [
+                    { $limit: maxRows },
+                    this.buildTopProviderProjectionStage(),
+                ],
+            },
+        });
+
+        const [aggregated] = await PlatformCommissionLedgerModel.aggregate(pipeline).exec();
+        const total = aggregated?.metadata?.[0]?.total || 0;
+        const rawItems = aggregated?.items || [];
+
+        return {
+            items: rawItems.map((item: any) => this.mapTopProviderItem(item)),
+            total,
+            truncated: total > rawItems.length,
         };
     }
 }

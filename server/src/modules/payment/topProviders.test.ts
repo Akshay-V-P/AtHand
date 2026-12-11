@@ -2,6 +2,10 @@ import { describe, test } from "node:test";
 import assert from "node:assert";
 import { resolveFinanceDateRange } from "./application/utils/FinanceDateRange";
 import { GetTopProvidersUseCase } from "./application/usecases/GetTopProvidersUseCase";
+import {
+    AdminFinanceReportInput,
+    GetAdminFinanceReportUseCase,
+} from "./application/usecases/GetAdminFinanceReportUseCase";
 import { PaymentController } from "./presentation/controllers/PaymentController";
 import { UserRole } from "../auth/domain/enum/UserRole";
 import { AppError } from "../../shared/errors/AppError";
@@ -136,7 +140,8 @@ describe("Finance Date Range & Top Providers Test Suite", () => {
                         totalPages: 1,
                     };
                 },
-            } as any
+            } as any,
+            { execute: async () => ({}) } as any
         );
 
         const req: any = {
@@ -180,6 +185,7 @@ describe("Finance Date Range & Top Providers Test Suite", () => {
             {} as any,
             { execute: async () => ({}) } as any,
             { execute: async () => ({}) } as any,
+            { execute: async () => ({}) } as any,
             { execute: async () => ({}) } as any
         );
 
@@ -196,5 +202,131 @@ describe("Finance Date Range & Top Providers Test Suite", () => {
 
         assert.ok(capturedErr instanceof AppError);
         assert.strictEqual(capturedErr.statusCode, 403);
+    });
+
+    test("6. GetAdminFinanceReportUseCase fetches summary and scoped datasets", async () => {
+        const calls: string[] = [];
+        const mockRepo = {
+            getFinancialSummary: async () => {
+                calls.push("summary");
+                return {
+                    totalGrossAmount: 5000,
+                    totalCommissionAmount: 500,
+                    totalProviderEarnings: 4500,
+                    totalAllocations: 2,
+                    totalRefundedAmount: 0,
+                };
+            },
+            findAllForReport: async () => {
+                calls.push("ledger");
+                return { items: [{ id: "l1" }], total: 1, truncated: false };
+            },
+            getTopProvidersForReport: async () => {
+                calls.push("providers");
+                return { items: [{ providerId: "p1" }], total: 1, truncated: false };
+            },
+        } as any;
+
+        const useCase = new GetAdminFinanceReportUseCase(mockRepo);
+
+        const ledgerOnly = await useCase.execute({ scope: "ledger", status: "ALLOCATED" });
+        assert.deepStrictEqual(calls, ["summary", "ledger"]);
+        assert.ok(ledgerOnly.ledger);
+        assert.strictEqual(ledgerOnly.topProviders, undefined);
+
+        calls.length = 0;
+        const fullReport = await useCase.execute({ scope: "all", sortBy: "grossAmount" });
+        assert.deepStrictEqual(calls, ["summary", "ledger", "providers"]);
+        assert.ok(fullReport.ledger && fullReport.topProviders);
+        assert.strictEqual(fullReport.summary.totalGrossAmount, 5000);
+    });
+
+    test("7. PaymentController.getFinanceReport validates scope, forwards filters, and rejects non-admin", async () => {
+        let receivedInput: AdminFinanceReportInput | null = null;
+        const controller = new PaymentController(
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            { execute: async () => ({}) } as any,
+            { execute: async () => ({}) } as any,
+            { execute: async () => ({}) } as any,
+            {
+                execute: async (input: AdminFinanceReportInput) => {
+                    receivedInput = input;
+                    return {
+                        generatedAt: "2026-12-11T00:00:00.000Z",
+                        scope: input.scope,
+                        summary: {
+                            totalGrossAmount: 0,
+                            totalCommissionAmount: 0,
+                            totalProviderEarnings: 0,
+                            totalAllocations: 0,
+                            totalRefundedAmount: 0,
+                        },
+                    };
+                },
+            } as any
+        );
+
+        const adminReq: any = {
+            user: { id: "admin_1", role: [UserRole.ADMIN], sessionId: "sess_1" },
+            query: {
+                scope: "ledger",
+                status: "ALLOCATED",
+                providerId: "prov_1",
+                search: "ORD-1",
+                sortBy: "grossAmount",
+                startDate: "2026-12-01T00:00:00.000Z",
+                endDate: "2026-12-31T23:59:59.999Z",
+            },
+        };
+        const res = createMockResponse();
+        let capturedErr: unknown;
+
+        await controller.getFinanceReport(adminReq, res, (err) => {
+            capturedErr = err;
+        });
+
+        assert.strictEqual(capturedErr, undefined);
+        assert.strictEqual(res.statusCode, 200);
+        assert.ok(receivedInput);
+        assert.strictEqual((receivedInput as AdminFinanceReportInput).scope, "ledger");
+        assert.strictEqual((receivedInput as AdminFinanceReportInput).status, "ALLOCATED");
+        assert.strictEqual((receivedInput as AdminFinanceReportInput).providerId, "prov_1");
+        assert.strictEqual((receivedInput as AdminFinanceReportInput).search, "ORD-1");
+
+        // Invalid scope -> 400
+        let invalidScopeErr: unknown;
+        await controller.getFinanceReport(
+            {
+                user: { id: "admin_1", role: [UserRole.ADMIN], sessionId: "sess_1" },
+                query: { scope: "invalid" },
+            } as any,
+            createMockResponse(),
+            (err) => {
+                invalidScopeErr = err;
+            }
+        );
+        assert.ok(invalidScopeErr instanceof BadRequestError);
+
+        // Non-admin -> 403
+        let nonAdminErr: unknown;
+        await controller.getFinanceReport(
+            {
+                user: { id: "user_1", role: [UserRole.USER], sessionId: "sess_2" },
+                query: {},
+            } as any,
+            createMockResponse(),
+            (err) => {
+                nonAdminErr = err;
+            }
+        );
+        assert.ok(nonAdminErr instanceof AppError);
+        assert.strictEqual((nonAdminErr as AppError).statusCode, 403);
     });
 });

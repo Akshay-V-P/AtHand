@@ -4,11 +4,7 @@ import { GetAllUsersUsecase } from "./application/usecases/GetAllUserUsecase";
 import { GetUserUsecase } from "./application/usecases/GetUserUsecase";
 import { UnblockUserUsecase } from "./application/usecases/UnblockUserUsecase";
 import { UpdateUserUsecase } from "./application/usecases/UpdateUserUsecase";
-import { BlockUserController } from "./presentation/controllers/user-management-controllers/BlockUserController";
-import { FetchUsersController } from "./presentation/controllers/user-management-controllers/FetchUserController";
-import { GetUserController } from "./presentation/controllers/user-management-controllers/GetUserController";
-import { UnblockUserController } from "./presentation/controllers/user-management-controllers/UnblockUserController";
-import { UpdateUserController } from "./presentation/controllers/user-management-controllers/UpdateUserController";
+import { AdminUserManagementController } from "./presentation/controllers/AdminUserManagementController";
 import { createAdminUserManagementRoute } from "./presentation/routes/AdminUserMang.route";
 import { adminAuthMiddleware } from "../auth/container";
 
@@ -20,20 +16,12 @@ const updateUserUsecase = new UpdateUserUsecase(userRepository)
 const blockUserUsecase = new BlockUserUsecase(userRepository)
 const unblockUserUsecase = new UnblockUserUsecase(userRepository)
 
-const fetchUsersController = new FetchUsersController(getAllUserUsecase)
-const updateUserController = new UpdateUserController(updateUserUsecase)
-const getUserController = new GetUserController(getUserUsecase)
-const blockUserController = new BlockUserController(blockUserUsecase)
-const unblockUserController = new UnblockUserController(unblockUserUsecase)
+const adminUserManagementController = new AdminUserManagementController(
+    getAllUserUsecase,
+    getUserUsecase,
+    updateUserUsecase,
+    blockUserUsecase,
+    unblockUserUsecase
+)
 
-const controllers = {
-    fetchUsersController,
-    updateUserController,
-    getUserController,
-    blockUserController,
-    unblockUserController
-}
-
-export type AdminUserMangControllerType = typeof controllers
-
-export const adminUserMangRoutes = createAdminUserManagementRoute(controllers, adminAuthMiddleware)
+export const adminUserMangRoutes = createAdminUserManagementRoute(adminUserManagementController, adminAuthMiddleware)
