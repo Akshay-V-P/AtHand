@@ -404,3 +404,6 @@ npm run g -- repository <module> [name]
 - **Admin Dashboard Overview (`/admin/dashboard`)**: `client/src/features/admin/pages/Dashboard.tsx` currently renders static placeholder charts and summary cards, whereas **Admin Transactions (`/admin/transactions`)** is connected to live `/api/payment/admin/finances/*` endpoints.
 - **Route Auth Guard Coverage**: Some backend route groups (`quote`, `provider-service` write routes, `provider-application`, `/api/image/presigned-url`, and `/api/admin/*` management routes) do not currently attach `AuthMiddleware` / role-checking middleware at the router level—verify route protection before deploying to production.
 - **Automated Test Coverage**: Unit tests currently cover the `payment` and commission calculation modules (`22` tests passing via `node:test` + `tsx`); other backend modules and frontend components do not yet have automated test suites.
+
+
+review 
