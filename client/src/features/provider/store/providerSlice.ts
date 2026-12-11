@@ -26,6 +26,7 @@ interface ProviderState {
     defaultDiagnosticFee?: number;
     documents?: string[];
     isLoading: boolean;
+    hasChecked: boolean;
 }
 
 const initialState: ProviderState = {
@@ -48,14 +49,49 @@ const initialState: ProviderState = {
     offersOnsite: false,
     travelFee: 0,
     defaultDiagnosticFee: 0,
-    isLoading: true,
+    isLoading: false,
+    hasChecked: false,
+};
+
+type ProviderPayload = Omit<ProviderState, "isLoading" | "hasChecked"> & {
+    isLoading?: boolean;
+    hasChecked?: boolean;
+};
+
+const resetProviderFields = (state: ProviderState) => {
+    state.businessName = null;
+    state.contactPerson = null;
+    state.phone = null;
+    state.email = null;
+    state.serviceCategory = null;
+    state.location = null;
+    state.serviceRadius = null;
+    state.status = null;
+    state.experience = null;
+    state.averageRating = null;
+    state.totalReview = null;
+    state.completedJobs = null;
+    state.about = null;
+    state.availability = null;
+    state.avgResponseTime = null;
+    state.offersOnsite = false;
+    state.travelFee = 0;
+    state.defaultDiagnosticFee = 0;
+    state.id = null;
+    state.documents = [];
 };
 
 const providerSlice = createSlice({
     name: "provider",
     initialState,
     reducers: {
-        setProvider: (state, action: PayloadAction<ProviderState>) => {
+        setProvider: (state, action: PayloadAction<ProviderPayload | null>) => {
+            if (!action.payload) {
+                resetProviderFields(state);
+                state.isLoading = false;
+                state.hasChecked = true;
+                return;
+            }
             state.businessName = action.payload.businessName;
             state.contactPerson = action.payload.contactPerson;
             state.phone = action.payload.phone;
@@ -76,32 +112,16 @@ const providerSlice = createSlice({
             state.defaultDiagnosticFee = action.payload.defaultDiagnosticFee ?? 0;
             state.id = action.payload.id;
             state.documents = action.payload.documents;
+            state.isLoading = false;
+            state.hasChecked = true;
         },
         setLoading: (state, action: PayloadAction<boolean>) => {
             state.isLoading = action.payload;
         },
         clearProvider: (state) => {
-            state.businessName = null;
-            state.contactPerson = null;
-            state.phone = null;
-            state.email = null;
-            state.serviceCategory = null;
-            state.location = null;
-            state.serviceRadius = null;
-            state.status = null;
-            state.experience = null;
-            state.averageRating = null;
-            state.totalReview = null;
-            state.completedJobs = null;
-            state.about = null;
-            state.availability = null;
-            state.avgResponseTime = null;
-            state.offersOnsite = false;
-            state.travelFee = 0;
-            state.defaultDiagnosticFee = 0;
+            resetProviderFields(state);
             state.isLoading = false;
-            state.id = null;
-            state.documents = [];
+            state.hasChecked = false;
         },
     },
 });

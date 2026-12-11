@@ -11,27 +11,31 @@ const ApplyProviderRoutes: RouteObject[] = [
         element: <ApplyAsProviderLayout />,
         children: [
             {
-                element: <ProtectApplication />,
-                children:[
+                element: <ProtectApplication mode="onboarding" />,
+                children: [
                     {
                         element: <BusinessDetails />,
                         path: "/apply-provider/business",
                     },
                     {
                         path: "/apply-provider/service",
-                        element: <ServiceDetails />
+                        element: <ServiceDetails />,
                     },
                     {
                         path: "/apply-provider/documents",
                         element: <UploadDocuments />,
                     },
-                ]
+                ],
             },
-            
             {
-                path: "/apply-provider/verify",
-                element:<VerifyPage/>
-            }
+                element: <ProtectApplication mode="verify" />,
+                children: [
+                    {
+                        path: "/apply-provider/verify",
+                        element: <VerifyPage />,
+                    },
+                ],
+            },
         ],
     },
 ];

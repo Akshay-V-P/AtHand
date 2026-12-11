@@ -20,9 +20,11 @@ import type {
     ProviderPerformanceMetricsApiResponse,
 } from "../types/providerMetrics";
 import type {
+    AdminFinanceReportData,
     FinanceApiResponse,
     FinancialSummary,
     GetCommissionLedgerParams,
+    GetFinanceReportParams,
     GetTopProvidersParams,
     PaginatedCommissionLedgerResponse,
     PaginatedTopProvidersResponse,
@@ -88,6 +90,9 @@ export const adminApi = {
 
     getTopProviders: (params?: GetTopProvidersParams) =>
         api.get<FinanceApiResponse<PaginatedTopProvidersResponse>>("/payment/admin/finances/top-providers", { params }),
+
+    getFinanceReport: (params?: GetFinanceReportParams) =>
+        api.get<FinanceApiResponse<AdminFinanceReportData>>("/payment/admin/finances/report", { params }),
 
     getDashboard: (params?: GetAdminDashboardParams) =>
         api.get<FinanceApiResponse<AdminDashboardData>>("/admin/dashboard", { params }),

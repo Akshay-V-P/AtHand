@@ -8,7 +8,6 @@ interface User {
     role: UserRole[];
     googleId: string;
     profilePhotoUrl: string;
-    profileKey?: string;
     phone?: string;
 }
 

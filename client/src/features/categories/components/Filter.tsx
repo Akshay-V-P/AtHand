@@ -5,8 +5,6 @@ import {
     ArrowUpDown,
     List,
     Clock,
-    Star,
-    Smartphone,
     LocateFixed,
     Loader2,
     X,
@@ -318,26 +316,7 @@ export default function Filters({
 
             {/* Secondary Filters */}
             <div className="flex flex-wrap justify-between items-center mt-6 gap-4">
-                <div className="flex gap-3">
-                    <button
-                        type="button"
-                        className="border border-gray-300 rounded-full px-4 py-2 flex items-center gap-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                        <Star className="w-4 h-4" /> Ratings <ChevronDown className="w-4 h-4" />
-                    </button>
-                    <button
-                        type="button"
-                        className="border border-gray-300 rounded-full px-4 py-2 flex items-center gap-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                        <Clock className="w-4 h-4" /> Hours <ChevronDown className="w-4 h-4" />
-                    </button>
-                    <button
-                        type="button"
-                        className="border border-gray-300 rounded-full px-4 py-2 flex items-center gap-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                        <Smartphone className="w-4 h-4" /> Mobile <ChevronDown className="w-4 h-4" />
-                    </button>
-                </div>
+                
 
                 <div className="flex items-center text-sm">
                     <span className="text-gray-500 mr-2">Sort By :</span>

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
-import { GetNearbyServicesController } from "./presentation/controllers/GetNearbyServicesController";
+import { ProviderServiceController } from "./presentation/controllers/ProviderServiceController";
 import { GetNearbyServicesUsecase } from "./application/usecases/GetNearbyServicesUsecase";
 import { NearbyServicesFilter } from "./application/dtos/ProviderServiceDTOs";
 import { IProviderServiceRepository } from "./domain/repositories/IProviderServiceRepository";
@@ -37,8 +37,15 @@ describe("GetNearbyServicesController & Filter Parsing Test Suite", () => {
             },
         } as unknown as IProviderServiceRepository;
 
-        const controller = new GetNearbyServicesController(
-            new GetNearbyServicesUsecase(repoMock)
+        const controller = new ProviderServiceController(
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            new GetNearbyServicesUsecase(repoMock),
+            {} as any
         );
 
         const req: any = {
@@ -95,8 +102,15 @@ describe("GetNearbyServicesController & Filter Parsing Test Suite", () => {
             },
         } as unknown as IProviderServiceRepository;
 
-        const controller = new GetNearbyServicesController(
-            new GetNearbyServicesUsecase(repoMock)
+        const controller = new ProviderServiceController(
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            new GetNearbyServicesUsecase(repoMock),
+            {} as any
         );
 
         const req: any = { query: { urgency: "Within 24h" } };

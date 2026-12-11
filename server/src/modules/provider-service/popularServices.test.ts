@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
 import { GetPopularServicesUsecase } from "./application/usecases/GetPopularServicesUsecase";
-import { GetPopularServicesController } from "./presentation/controllers/GetPopularServicesController";
+import { ProviderServiceController } from "./presentation/controllers/ProviderServiceController";
 import {
     PopularServiceDto,
     PopularServicesFilter,
@@ -95,7 +95,7 @@ describe("Popular Services Test Suite", () => {
         assert.strictEqual(result.length, 1);
     });
 
-    test("3. GetPopularServicesController parses query params and returns 200", async () => {
+    test("3. ProviderServiceController.getPopular parses query params and returns 200", async () => {
         let capturedFilter: PopularServicesFilter | null = null;
         const usecase = new GetPopularServicesUsecase({
             findPopularServices: async (filter: PopularServicesFilter) => {
@@ -104,7 +104,16 @@ describe("Popular Services Test Suite", () => {
             },
         } as unknown as IProviderServiceRepository);
 
-        const controller = new GetPopularServicesController(usecase);
+        const controller = new ProviderServiceController(
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            usecase
+        );
         const req: any = {
             query: {
                 limit: "6",

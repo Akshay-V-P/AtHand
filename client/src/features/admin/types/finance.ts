@@ -18,9 +18,12 @@ export interface FinancialSummary {
     totalLabourCommissionAmount?: number;
 }
 
+export type CommissionChargeType = "ORDER_PAYMENT" | "TRAVEL_FEE" | "DIAGNOSTIC_FEE";
+
 export interface CommissionLedgerItem {
     id: string;
     orderId: string;
+    chargeType?: CommissionChargeType;
     providerId?: string;
     orderNumber?: string;
     categoryName?: string;
@@ -96,4 +99,38 @@ export interface GetTopProvidersParams {
     sortBy?: TopProvidersSortBy;
     startDate?: string;
     endDate?: string;
+}
+
+export type FinanceReportScope = "all" | "ledger" | "providers";
+
+export interface GetFinanceReportParams {
+    scope?: FinanceReportScope;
+    categoryId?: string;
+    providerId?: string;
+    status?: string;
+    search?: string;
+    providerSearch?: string;
+    sortBy?: TopProvidersSortBy;
+    startDate?: string;
+    endDate?: string;
+}
+
+export interface ReportLedgerSection {
+    items: CommissionLedgerItem[];
+    total: number;
+    truncated: boolean;
+}
+
+export interface ReportTopProvidersSection {
+    items: TopProviderItem[];
+    total: number;
+    truncated: boolean;
+}
+
+export interface AdminFinanceReportData {
+    generatedAt: string;
+    scope: FinanceReportScope;
+    summary: FinancialSummary;
+    ledger?: ReportLedgerSection;
+    topProviders?: ReportTopProvidersSection;
 }

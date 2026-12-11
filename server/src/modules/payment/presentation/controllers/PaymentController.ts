@@ -10,11 +10,16 @@ import { PayOrderWithWalletUseCase } from "../../application/usecases/PayOrderWi
 import { GetFinancialSummaryUseCase } from "../../application/usecases/GetFinancialSummaryUseCase";
 import { GetCommissionLedgerUseCase } from "../../application/usecases/GetCommissionLedgerUseCase";
 import { GetTopProvidersUseCase } from "../../application/usecases/GetTopProvidersUseCase";
+import { GetAdminFinanceReportUseCase } from "../../application/usecases/GetAdminFinanceReportUseCase";
 import { resolveFinanceDateRange } from "../../application/utils/FinanceDateRange";
-import { TopProvidersSortBy } from "../../domain/interfaces/ICommissionLedgerRepository";
+import {
+    AdminFinanceReportScope,
+    TopProvidersSortBy,
+} from "../../domain/interfaces/ICommissionLedgerRepository";
 import { ResponseHandler } from "../../../../shared/presentation/ResponseHandler";
 import { HttpStatus } from "../../../../shared/enums/HttpStatus";
 import { AppError } from "../../../../shared/errors/AppError";
+import { BadRequestError } from "../../../../shared/errors/BadRequestError";
 import { UserRole } from "../../../auth/domain/enum/UserRole";
 
 const VALID_TOP_PROVIDER_SORTS = new Set<TopProvidersSortBy>([
@@ -23,6 +28,8 @@ const VALID_TOP_PROVIDER_SORTS = new Set<TopProvidersSortBy>([
     "grossAmount",
     "totalOrders",
 ]);
+
+const VALID_REPORT_SCOPES = new Set<AdminFinanceReportScope>(["all", "ledger", "providers"]);
 
 export class PaymentController {
     constructor(
@@ -36,7 +43,8 @@ export class PaymentController {
         private readonly payOrderWithWalletUseCase: PayOrderWithWalletUseCase,
         private readonly getFinancialSummaryUseCase: GetFinancialSummaryUseCase,
         private readonly getCommissionLedgerUseCase: GetCommissionLedgerUseCase,
-        private readonly getTopProvidersUseCase: GetTopProvidersUseCase
+        private readonly getTopProvidersUseCase: GetTopProvidersUseCase,
+        private readonly getAdminFinanceReportUseCase: GetAdminFinanceReportUseCase
     ) { }
 
     initiatePayment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -252,6 +260,47 @@ export class PaymentController {
             });
 
             ResponseHandler.success(res, HttpStatus.OK, "Top providers retrieved", result);
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    getFinanceReport = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            this.assertAdminAccess(req);
+
+            const rawScope = (req.query.scope as string | undefined)?.trim().toLowerCase();
+            if (rawScope && !VALID_REPORT_SCOPES.has(rawScope as AdminFinanceReportScope)) {
+                throw new BadRequestError("Invalid report scope; expected all, ledger, or providers");
+            }
+            const scope: AdminFinanceReportScope =
+                (rawScope as AdminFinanceReportScope | undefined) || "all";
+
+            const rawSortBy = req.query.sortBy as string | undefined;
+            const sortBy: TopProvidersSortBy =
+                rawSortBy && VALID_TOP_PROVIDER_SORTS.has(rawSortBy as TopProvidersSortBy)
+                    ? (rawSortBy as TopProvidersSortBy)
+                    : "providerEarnings";
+
+            const { startDate, endDate } = resolveFinanceDateRange(
+                req.query.startDate,
+                req.query.endDate,
+                req.query.period
+            );
+
+            const report = await this.getAdminFinanceReportUseCase.execute({
+                scope,
+                categoryId: req.query.categoryId as string | undefined,
+                providerId: req.query.providerId as string | undefined,
+                status: req.query.status as string | undefined,
+                search: req.query.search as string | undefined,
+                providerSearch: req.query.providerSearch as string | undefined,
+                sortBy,
+                startDate,
+                endDate,
+            });
+
+            ResponseHandler.success(res, HttpStatus.OK, "Financial report data retrieved", report);
         } catch (error) {
             next(error);
         }

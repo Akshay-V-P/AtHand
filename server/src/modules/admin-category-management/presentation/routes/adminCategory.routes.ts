@@ -1,10 +1,10 @@
 import { Router } from "express"
-import { CategoryControllerType } from "../../container"
+import { AdminCategoryController } from "../controllers/AdminCategoryController"
 import { AdminAuthMiddleware } from "../../../auth/presentation/middlewares/AdminAuthMiddleware"
 import { CATEGORY_ROUTS } from "../constants/CATEGORY_ROUTES"
 
 export const createAdminCategoryRoutes = (
-    controllers: CategoryControllerType,
+    controller: AdminCategoryController,
     adminAuthMiddleware: AdminAuthMiddleware
 ): Router => {
     const router = Router()
@@ -12,18 +12,15 @@ export const createAdminCategoryRoutes = (
     router.use(adminAuthMiddleware.execute)
 
     router.route(CATEGORY_ROUTS.CATEGORY)
-        .put(controllers.createCategoryController.handle)
-        .get(controllers.getAllCategoriesController.handle)
-    
+        .put(controller.createCategory)
+        .get(controller.getAllCategories)
 
     router.route(CATEGORY_ROUTS.GET_CATEGORY)
-        .get(controllers.getCategoryController.handle)
-        .patch(controllers.updateCategoryController.handle)
-    
-    router.patch(CATEGORY_ROUTS.BLOCK_STATUS, controllers.blockCategoryController.handle)
-    router.patch(CATEGORY_ROUTS.UNBLOCK_STATUS, controllers.unblockCategoryController.handle)
-    
-    
+        .get(controller.getCategory)
+        .patch(controller.updateCategory)
+
+    router.patch(CATEGORY_ROUTS.BLOCK_STATUS, controller.blockCategory)
+    router.patch(CATEGORY_ROUTS.UNBLOCK_STATUS, controller.unblockCategory)
 
     return router
 }

@@ -573,6 +573,9 @@ class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository 
     async findAll() {
         return { items: this.items, total: this.items.length, page: 1, totalPages: 1 };
     }
+    async findAllForReport() {
+        return { items: this.items, total: this.items.length, truncated: false };
+    }
     async getFinancialSummary() {
         return {
             totalGrossAmount: 0,
@@ -584,6 +587,9 @@ class InMemoryCommissionLedgerRepository implements ICommissionLedgerRepository 
     }
     async getTopProviders() {
         return { items: [], total: 0, page: 1, totalPages: 1 };
+    }
+    async getTopProvidersForReport() {
+        return { items: [], total: 0, truncated: false };
     }
 }
 

@@ -1,15 +1,15 @@
 import { Router } from "express";
 import { AdminAuthMiddleware } from "../../../auth/presentation/middlewares/AdminAuthMiddleware";
-import { AdminDashboardControllerType } from "../../container";
+import { AdminDashboardController } from "../controllers/AdminDashboardController";
 
 export const createAdminDashboardRoutes = (
-    controllers: AdminDashboardControllerType,
+    controller: AdminDashboardController,
     adminAuthMiddleware: AdminAuthMiddleware
 ): Router => {
     const router = Router();
 
     router.use(adminAuthMiddleware.execute);
-    router.get("/dashboard", controllers.getAdminDashboardController.handle);
+    router.get("/dashboard", controller.getDashboard);
 
     return router;
 };

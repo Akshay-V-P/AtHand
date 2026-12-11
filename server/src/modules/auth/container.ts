@@ -20,28 +20,15 @@ import { GoogleAuthService } from "./infrastructure/services/GoogleAuthService";
 import { JwtService } from "./infrastructure/services/JwtService";
 import { OtpService } from "./infrastructure/services/OtpService";
 import { PasswordService } from "./infrastructure/services/PasswordService";
-import { GoogleController } from "./presentation/controllers/googleControllers/GoogleController";
-import { LoginController } from "./presentation/controllers/loginControllers/LoginController";
-import { LogoutController } from "./presentation/controllers/logoutControllers/LogoutController";
-import { Me } from "./presentation/controllers/meControllers/Me";
-import { OtpStatusController } from "./presentation/controllers/otpControllers/OtpStatusController";
-import { ResentOtpController } from "./presentation/controllers/otpControllers/ResentOtpController";
-import { VerifyOtpController } from "./presentation/controllers/otpControllers/VerifyOtpController";
-import { ForgotPasswordController } from "./presentation/controllers/passwordControllers/ForgotPasswordController";
-import { UpdatePasswordController } from "./presentation/controllers/passwordControllers/UpdatePasswordController";
-import { VerifyPasswordController } from "./presentation/controllers/passwordControllers/VerifyPasswordController";
-import { SignupController } from "./presentation/controllers/signupControllers/SignupController";
-import { AdminRefreshController } from "./presentation/controllers/tokenControllers/AdminRefreshController";
-import { RefreshController } from "./presentation/controllers/tokenControllers/RefreshController";
-import { ResetTokenController } from "./presentation/controllers/tokenControllers/ResetTokenController";
+import { AuthController } from "./presentation/controllers/AuthController";
 import { AuthMiddleware } from "./presentation/middlewares/AuthMiddleware";
 import { AdminAuthMiddleware } from "./presentation/middlewares/AdminAuthMiddleware";
+import { ActiveProviderMiddleware } from "./presentation/middlewares/ActiveProviderMiddleware";
 import { RegistrationMiddleware } from "./presentation/middlewares/RegistrationMiddleware";
+import { ProviderRepository } from "../provider/infrastructure/database/repositories/ProviderRepository";
 import { createAuthRoutes } from "./presentation/routes/auth.routes";
 import { CreateProfileUploadUrlUsecase } from "./application/usecases/CreateProfileUploadUrlUsecase";
 import { UpdateUserProfileUsecase } from "./application/usecases/UpdateUserProfileUsecase";
-import { CreateProfileUploadUrlController } from "./presentation/controllers/CreateProfileUploadUrlController";
-import { UpdateUserProfileController } from "./presentation/controllers/UpdateUserProfileController";
 import { S3UserProfileUrlService } from "./infrastructure/services/S3UserProfileUrlService";
 import { s3client } from "../../config/s3";
 import { WalletRepositoryImpl } from "../wallet/infrastructure/database/repositories/WalletRepositoryImpl";
@@ -78,46 +65,27 @@ const s3UserProfileUrlService = new S3UserProfileUrlService(s3client)
 const createProfileUploadUrlUsecase = new CreateProfileUploadUrlUsecase(s3UserProfileUrlService)
 const updateUserProfileUsecase = new UpdateUserProfileUsecase(userRepository)
 
-const signupController = new SignupController(registerUserUsecase)
-const loginController = new LoginController(loginUserUsecase)
-const verifyOtpController = new VerifyOtpController(verifyOtpUsecase)
-const resentOtpController = new ResentOtpController(resendOtpUsecase, otpStatusUseCase)
-const otpStatusController = new OtpStatusController(otpStatusUseCase)
-const logoutController = new LogoutController(logoutUserUsecase)
-const forgotPasswordController = new ForgotPasswordController(forgotPasswordUsecase)
-const updatePasswordController = new UpdatePasswordController(updatePasswordUsecase)
-const verifyPasswordController = new VerifyPasswordController(verifyPasswordUsecase)
-const refreshController = new RefreshController(refreshTokenUsercase)
-const resetTokenController = new ResetTokenController(verifyResetTokenUsecase)
-const meController = new Me(getProfileUseCase)
-const googleController = new GoogleController(signInWithGoogle)
-const adminRefreshController = new AdminRefreshController(refreshTokenUsercase)
+const authController = new AuthController(
+    registerUserUsecase,
+    verifyOtpUsecase,
+    resendOtpUsecase,
+    otpStatusUseCase,
+    loginUserUsecase,
+    logoutUserUsecase,
+    refreshTokenUsercase,
+    getProfileUseCase,
+    forgotPasswordUsecase,
+    updatePasswordUsecase,
+    verifyResetTokenUsecase,
+    signInWithGoogle,
+    verifyPasswordUsecase,
+    createProfileUploadUrlUsecase,
+    updateUserProfileUsecase
+)
 
-const authController = {
-    loginController,
-    signupController,
-    verifyOtpController,
-    resentOtpController,
-    otpStatusController,
-    logoutController,
-    forgotPasswordController,
-    updatePasswordController,
-    verifyPasswordController,
-    refreshController,
-    resetTokenController,
-    meController,
-    googleController,
-    adminRefreshController,
-    createProfileUploadUrlController: new CreateProfileUploadUrlController(createProfileUploadUrlUsecase),
-    updateUserProfileController: new UpdateUserProfileController(updateUserProfileUsecase),
-}
-
-
-
-
-export type AuthController = typeof authController
 export const authMiddleware = new AuthMiddleware(jwtService)
 export const adminAuthMiddleware = new AdminAuthMiddleware(jwtService)
+export const activeProviderMiddleware = new ActiveProviderMiddleware(new ProviderRepository())
 export const registrationMiddleware = new RegistrationMiddleware(jwtService)
 
 export const authRoute = createAuthRoutes(authController, authMiddleware, registrationMiddleware)

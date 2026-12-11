@@ -166,7 +166,8 @@ describe("AdminAuthMiddleware & PaymentController admin finance routes", () => {
             {} as any,
             { execute: async () => summaryData } as any,
             { execute: async () => ledgerData } as any,
-            { execute: async () => ({ items: [], total: 0, page: 1, totalPages: 1 }) } as any
+            { execute: async () => ({ items: [], total: 0, page: 1, totalPages: 1 }) } as any,
+            { execute: async () => ({}) } as any
         );
 
         const req: any = {
@@ -203,6 +204,7 @@ describe("AdminAuthMiddleware & PaymentController admin finance routes", () => {
             {} as any,
             {} as any,
             {} as any,
+            { execute: async () => ({}) } as any,
             { execute: async () => ({}) } as any,
             { execute: async () => ({}) } as any,
             { execute: async () => ({}) } as any

@@ -32,7 +32,7 @@ import { ProviderService } from "./domain/entities/ProviderService";
 import { PricingType } from "./domain/enums/PricingType";
 import { ProviderServiceStatus } from "./domain/enums/ProviderServiceStatus";
 import { IProviderServiceRepository } from "./domain/repositories/IProviderServiceRepository";
-import { GetProviderCatalogAnalyticsController } from "./presentation/controllers/GetProviderCatalogAnalyticsController";
+import { ProviderServiceController } from "./presentation/controllers/ProviderServiceController";
 
 const buildMockProvider = (id = "prov-1", userId = "user-1"): Provider =>
     new Provider(
@@ -160,7 +160,7 @@ describe("Provider catalog analytics & profile view tracking", () => {
         );
     });
 
-    test("GetProviderCatalogAnalyticsController enforces auth and returns 200 payload", async () => {
+    test("ProviderServiceController.getCatalogAnalytics enforces auth and returns 200 payload", async () => {
         const usecase = new GetProviderCatalogAnalyticsUsecase(
             {
                 getCatalogAnalytics: async () => sampleAnalytics,
@@ -169,7 +169,16 @@ describe("Provider catalog analytics & profile view tracking", () => {
                 findByUserId: async () => buildMockProvider("prov-1", "user-1"),
             } as unknown as IProviderRepository
         );
-        const controller = new GetProviderCatalogAnalyticsController(usecase);
+        const controller = new ProviderServiceController(
+            {} as any,
+            {} as any,
+            {} as any,
+            usecase,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any
+        );
 
         let statusCode = 0;
         let jsonBody: Record<string, unknown> = {};
@@ -189,10 +198,10 @@ describe("Provider catalog analytics & profile view tracking", () => {
             if (err) throw err;
         };
 
-        await controller.handle({ query: {} } as unknown as Request, makeRes(), next);
+        await controller.getCatalogAnalytics({ query: {} } as unknown as Request, makeRes(), next);
         assert.equal(statusCode, HttpStatus.UNAUTHORIZED);
 
-        await controller.handle(
+        await controller.getCatalogAnalytics(
             {
                 user: { id: "user-1" },
                 query: { providerId: "prov-1" },

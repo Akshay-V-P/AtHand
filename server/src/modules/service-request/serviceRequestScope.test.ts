@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert";
-import { GetServiceRequestsController } from "./presentation/controllers/GetServiceRequestsController";
+import { ServiceRequestController } from "./presentation/controllers/ServiceRequestController";
 import { GetUserServiceRequestsUseCase } from "./application/usecases/GetUserServiceRequestsUseCase";
 import { IServiceRequestRepository } from "./domain/repositories/IServiceRequestRepository";
 import { ServiceRequestStatus } from "./domain/enums/ServiceRequestStatus";
@@ -37,8 +37,13 @@ describe("GetServiceRequestsController Scope Filtering Test Suite", () => {
             },
         } as unknown as IServiceRequestRepository;
 
-        const controller = new GetServiceRequestsController(
-            new GetUserServiceRequestsUseCase(repoMock)
+        const controller = new ServiceRequestController(
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            new GetUserServiceRequestsUseCase(repoMock),
+            {} as any
         );
         const res = createMockResponse();
 
@@ -72,8 +77,13 @@ describe("GetServiceRequestsController Scope Filtering Test Suite", () => {
             },
         } as unknown as IServiceRequestRepository;
 
-        const controller = new GetServiceRequestsController(
-            new GetUserServiceRequestsUseCase(repoMock)
+        const controller = new ServiceRequestController(
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            new GetUserServiceRequestsUseCase(repoMock),
+            {} as any
         );
         const res = createMockResponse();
 
@@ -107,8 +117,13 @@ describe("GetServiceRequestsController Scope Filtering Test Suite", () => {
             },
         } as unknown as IServiceRequestRepository;
 
-        const controller = new GetServiceRequestsController(
-            new GetUserServiceRequestsUseCase(repoMock)
+        const controller = new ServiceRequestController(
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            new GetUserServiceRequestsUseCase(repoMock),
+            {} as any
         );
         const res = createMockResponse();
 

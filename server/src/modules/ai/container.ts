@@ -15,8 +15,7 @@ import { GeminiServiceRequestDraftGenerator } from "./infrastructure/llm/GeminiS
 import { createExtractorModel } from "./infrastructure/llm/GeminiProvider";
 import { TroubleshootingConversationRepository } from "./infrastructure/presistance/repositories/TroubleshootingConversationRepository";
 
-import { TroubleshootingController } from "./presentation/controllers/TroubleshootingController";
-import { TroubleshootingConversationController } from "./presentation/controllers/TroubleshootingConversationController";
+import { AiController } from "./presentation/controllers/AiController";
 import { createTroubleshootingRoutes } from "./presentation/routes/AiRoutes";
 
 const model = createExtractorModel();
@@ -63,25 +62,15 @@ const submitTroubleshootingServiceRequestUsecase =
         createServiceRequestUseCase
     );
 
-const troubleshootingController = new TroubleshootingController(
-    processTroubleshootingMessageUsecase
-);
-
-const conversationController = new TroubleshootingConversationController(
+const aiController = new AiController(
+    processTroubleshootingMessageUsecase,
     listTroubleshootingConversationsUsecase,
     getTroubleshootingConversationUsecase,
     updateTroubleshootingDraftUsecase,
     submitTroubleshootingServiceRequestUsecase
 );
 
-const controllers = {
-    troubleshootingController,
-    conversationController,
-};
-
-export type AiControllerType = typeof controllers;
-
 export const aiRoutes = createTroubleshootingRoutes(
-    controllers,
+    aiController,
     authMiddleware
 );

@@ -1,13 +1,24 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAppSelector, useAppDispatch } from '../../../../hooks/storeHook'
 import { Button } from "@/shared/components/Button"
 import { InputField } from "@/shared/components/InputField"
+import PresignedImage from "@/shared/components/PresignedImage"
 import { accountServices } from '../services/accountServices'
 import toast from 'react-hot-toast'
 import { updateUser } from '../../../auth/store/authSlice'
-import { Camera, Save, X, Edit2 } from 'lucide-react'
-import { getPresignedDisplayUrl, uploadFileToS3 } from '../../../../services/imageService'
+import { Camera, Save, X, Edit2, User as UserIcon } from 'lucide-react'
+import { uploadFileToS3 } from '../../../../services/imageService'
+
+const getInitials = (name?: string): string => {
+  if (!name?.trim()) return ''
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('')
+}
 
 const Profile = () => {
   const { user, isLoading } = useAppSelector((state) => state.auth)
@@ -22,40 +33,47 @@ const Profile = () => {
   const [isSaving, setIsSaving] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const blobUrlRef = useRef<string | null>(null)
+
+  const revokeBlobPreview = useCallback(() => {
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current)
+      blobUrlRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
-    console.log(user)
-    if (isEditing && user) {
-      setEditName(user.name || '')
-      setEditPhone(user.phone || '')
-      setImagePreview(user.profilePhotoUrl || "https://placehold.net/default.png")
-      setSelectedImage(null)
+    return () => {
+      revokeBlobPreview()
     }
-  }, [isEditing, user])
+  }, [revokeBlobPreview])
 
-  useEffect(() => {
-    const updateProfileUrl = async () => {
-      if(!user) return
-      try {
-        const updatedImageUrl = await getPresignedDisplayUrl(user?.profileKey || user.profilePhotoUrl)
-        dispatch(updateUser({...user, profilePhotoUrl:updatedImageUrl.data.data}))
-      } catch (error) {
-        console.log(error)
-      }
-    }
-
-    updateProfileUrl()
-  },[])
+  const handleStartEdit = () => {
+    revokeBlobPreview()
+    setEditName(user?.name || '')
+    setEditPhone(user?.phone || '')
+    setImagePreview(user?.profilePhotoUrl || null)
+    setSelectedImage(null)
+    setIsEditing(true)
+  }
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
+      revokeBlobPreview()
+      const objectUrl = URL.createObjectURL(file)
+      blobUrlRef.current = objectUrl
       setSelectedImage(file)
-      setImagePreview(URL.createObjectURL(file))
+      setImagePreview(objectUrl)
     }
   }
 
-  
+  const handleCancelEdit = () => {
+    revokeBlobPreview()
+    setSelectedImage(null)
+    setImagePreview(null)
+    setIsEditing(false)
+  }
 
   const handleSave = async () => {
     try {
@@ -65,7 +83,7 @@ const Profile = () => {
       }
 
       setIsSaving(true)
-      let profilePhotoUrl = user?.profilePhotoUrl;
+      let profilePhotoUrl: string | undefined = user?.profilePhotoUrl || undefined
 
       if (selectedImage) {
         toast.loading("Uploading photo...", { id: "upload" })
@@ -74,35 +92,34 @@ const Profile = () => {
         toast.success("Photo uploaded successfully", { id: "upload" })
       }
 
-      
       const response = await accountServices.updateProfile({
         name: editName,
         phone: editPhone,
         profilePhotoUrl
       })
 
-      
       if (response && response.data.user) {
-        const profileUrl = await getPresignedDisplayUrl(response.data.user.profilePhotoUrl)
-        const updatedUser = {
-          ...response.data.user,
-          profileKey:response.data.user.profilePhotoUrl,
-          profilePhotoUrl:profileUrl.data.data
-        }
-
-        dispatch(updateUser(updatedUser))
+        dispatch(updateUser(response.data.user))
+        revokeBlobPreview()
+        setSelectedImage(null)
         toast.success('Profile updated successfully!')
         setIsEditing(false)
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.dismiss("upload")
-      toast.error(error.message || 'Failed to update profile')
+      const errMsg =
+        (error as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+        (error as { message?: string })?.message ||
+        'Failed to update profile'
+      toast.error(errMsg)
     } finally {
       setIsSaving(false)
     }
   }
 
   if (isLoading) return <div className="py-12 text-center text-sm text-gray-500">Loading...</div>
+
+  const initials = getInitials(isEditing ? editName : user?.name)
 
   return (
     <div className="flex-1 bg-gradient-to-br from-[#d4f0ff] via-[#e4f6fb] to-[#f6fbe3] rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-12 shadow-sm">
@@ -113,7 +130,19 @@ const Profile = () => {
           {/* Avatar block */}
           <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0">
             <div className="w-full h-full rounded-full bg-gray-300 overflow-hidden shadow-sm border-2 border-white">
-              <img src={isEditing ? (imagePreview ?? "https://placehold.net/default.png") : (user?.profilePhotoUrl ?? "https://placehold.net/default.png")} alt="Profile" className="w-full h-full object-cover" />
+              <PresignedImage
+                src={isEditing ? imagePreview : user?.profilePhotoUrl}
+                alt={user?.name || "Profile"}
+                containerClassName="w-full h-full bg-slate-100"
+                className="w-full h-full object-cover"
+                fallbackIcon={
+                  initials ? (
+                    <span className="text-xl sm:text-2xl font-bold text-slate-600">{initials}</span>
+                  ) : (
+                    <UserIcon className="w-8 h-8 sm:w-9 sm:h-9 text-slate-400" />
+                  )
+                }
+              />
             </div>
 
             {isEditing ? (
@@ -153,7 +182,7 @@ const Profile = () => {
             <div className="flex gap-2.5">
               <button
                 type="button"
-                onClick={() => setIsEditing(false)}
+                onClick={handleCancelEdit}
                 className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3.5 sm:px-4 py-2 rounded-xl text-sm font-medium transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
               >
                 <X size={16} /> Cancel
@@ -170,7 +199,7 @@ const Profile = () => {
           ) : (
             <button
               type="button"
-              onClick={() => setIsEditing(true)}
+              onClick={handleStartEdit}
               className="bg-[#2A2A2A] hover:bg-black text-white px-5 py-2 rounded-xl text-sm font-medium transition-colors shadow-sm flex items-center gap-2 cursor-pointer"
             >
               <Edit2 size={15} /> Edit

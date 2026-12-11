@@ -1,6 +1,9 @@
 import mongoose from "mongoose";
 import { IUsecase } from "../../../../shared/application/interfaces/IUsecase";
+import { HttpStatus } from "../../../../shared/enums/HttpStatus";
+import { AppError } from "../../../../shared/errors/AppError";
 import { NotFoundError } from "../../../../shared/errors/NotFoundError";
+import { ProviderStatus } from "../../domain/enums/ProviderStatus";
 import { OrderModel } from "../../../order/infrastructure/database/models/OrderModel";
 import { PlatformCommissionLedgerModel } from "../../../payment/infrastructure/database/models/PlatformCommissionLedgerModel";
 import { QuoteStatus } from "../../../quote/domain/enums/QuoteStatus";
@@ -102,6 +105,9 @@ export class GetProviderDashboardUseCase
         const provider = await ProviderModel.findOne({ userId: userObjectId }).lean();
         if (!provider) {
             throw new NotFoundError("Provider profile not found");
+        }
+        if (provider.status !== ProviderStatus.ACTIVE) {
+            throw new AppError("Provider account is not active", HttpStatus.FORBIDDEN);
         }
 
         const providerObjectId = provider._id;

@@ -1,11 +1,16 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { adminServices } from "../services/adminServices";
 import StatCard from "../components/StatCard";
 import TopProvidersTable from "../components/TopProvidersTable";
 import { getFinancePeriodRange } from "../utils/financePeriod";
+import {
+    openFinanceReportPrintWindow,
+    renderFinanceReportToPrintWindow,
+} from "../utils/transactionReportPdf";
 import type {
     FinancePeriod,
+    FinanceReportScope,
     TopProviderItem,
     TopProvidersSortBy,
 } from "../types/finance";
@@ -18,10 +23,13 @@ import {
     Search,
     ChevronLeft,
     ChevronRight,
+    ChevronDown,
     CheckCircle2,
     Calendar,
     Award,
     ListOrdered,
+    Download,
+    FileText,
     X,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -71,6 +79,31 @@ export default function AdminTransactionsPage() {
     const [providerSearch, setProviderSearch] = useState("");
     const [providerSortBy, setProviderSortBy] =
         useState<TopProvidersSortBy>("providerEarnings");
+
+    // PDF report export state
+    const [isExporting, setIsExporting] = useState(false);
+    const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+    const exportMenuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!isExportMenuOpen) return;
+        const handleClickOutside = (event: MouseEvent) => {
+            if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+                setIsExportMenuOpen(false);
+            }
+        };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setIsExportMenuOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [isExportMenuOpen]);
 
     const summaryQuery = useQuery({
         queryKey: ["admin", "finances", "summary", periodRange.startDate, periodRange.endDate],
@@ -205,6 +238,46 @@ export default function AdminTransactionsPage() {
         setActiveTab("ledger");
     };
 
+    const handleExportPdf = async (scope: FinanceReportScope) => {
+        setIsExportMenuOpen(false);
+        if (isExporting) return;
+
+        const printWindow = openFinanceReportPrintWindow();
+        if (!printWindow) {
+            toast.error("Pop-up blocked. Please allow pop-ups to export PDF report.");
+            return;
+        }
+
+        setIsExporting(true);
+        try {
+            const res = await adminServices.getFinanceReport({
+                scope,
+                startDate: periodRange.startDate,
+                endDate: periodRange.endDate,
+                status: statusFilter || undefined,
+                providerId: selectedProvider?.id || undefined,
+                search: ledgerSearch.trim() || undefined,
+                providerSearch: providerSearch.trim() || undefined,
+                sortBy: providerSortBy,
+            });
+
+            renderFinanceReportToPrintWindow(printWindow, res.data.data, {
+                periodLabel: periodRange.label,
+                scope,
+                ledgerSearch: ledgerSearch.trim() || undefined,
+                statusFilter: statusFilter || undefined,
+                selectedProviderName: selectedProvider?.name,
+                providerSearch: providerSearch.trim() || undefined,
+                providerSortBy,
+            });
+        } catch (err) {
+            printWindow.close();
+            toast.error(getErrorMessage(err, "Failed to export financial report"));
+        } finally {
+            setIsExporting(false);
+        }
+    };
+
     const formatDate = (dateStr?: string) => {
         if (!dateStr) return "—";
         try {
@@ -319,6 +392,69 @@ export default function AdminTransactionsPage() {
                         <RefreshCw size={14} className={isRefreshing ? "animate-spin" : ""} />
                         Refresh
                     </button>
+
+                    {/* Export Report to PDF Dropdown */}
+                    <div className="relative" ref={exportMenuRef}>
+                        <button
+                            type="button"
+                            onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                            disabled={isExporting}
+                            aria-haspopup="menu"
+                            aria-expanded={isExportMenuOpen}
+                            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold hover:bg-indigo-700 shadow-xs transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                            <Download size={14} className={isExporting ? "animate-bounce" : ""} />
+                            {isExporting ? "Exporting..." : "Export PDF"}
+                            <ChevronDown size={13} />
+                        </button>
+
+                        {isExportMenuOpen && (
+                            <div
+                                role="menu"
+                                className="absolute right-0 mt-2 w-64 bg-white border border-gray-200 rounded-xl shadow-lg py-1.5 z-30"
+                            >
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() =>
+                                        void handleExportPdf(
+                                            activeTab === "ledger" ? "ledger" : "providers"
+                                        )
+                                    }
+                                    className="w-full text-left px-3.5 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer flex items-start gap-2.5"
+                                >
+                                    <FileText size={15} className="text-indigo-600 mt-0.5 shrink-0" />
+                                    <div>
+                                        <div className="text-xs font-semibold text-gray-900">
+                                            Export Current View
+                                        </div>
+                                        <div className="text-[11px] text-gray-500 mt-0.5">
+                                            {activeTab === "ledger"
+                                                ? "Summary KPIs + filtered Order Ledger"
+                                                : "Summary KPIs + filtered Top Providers"}
+                                        </div>
+                                    </div>
+                                </button>
+                                <div className="my-1 border-t border-gray-100" />
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => void handleExportPdf("all")}
+                                    className="w-full text-left px-3.5 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer flex items-start gap-2.5"
+                                >
+                                    <Download size={15} className="text-emerald-600 mt-0.5 shrink-0" />
+                                    <div>
+                                        <div className="text-xs font-semibold text-gray-900">
+                                            Export Full Financial Report
+                                        </div>
+                                        <div className="text-[11px] text-gray-500 mt-0.5">
+                                            Summary + Order Ledger + Top Providers
+                                        </div>
+                                    </div>
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 

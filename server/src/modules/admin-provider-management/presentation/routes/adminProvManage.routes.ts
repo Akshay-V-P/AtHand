@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { validate } from "../../../../shared/middleware/ValidationMiddleware";
-import { AdminProvMangeControllerType } from "../../container";
+import { AdminProviderManagementController } from "../controllers/AdminProviderManagementController";
 import { AdminAuthMiddleware } from "../../../auth/presentation/middlewares/AdminAuthMiddleware";
 import { ROUTES } from "../constants/ROUTES";
 import {
@@ -9,36 +9,36 @@ import {
 } from "../validators/providerServiceAdmin.schema";
 
 export const createAdminProviderManageRoutes = (
-    controllers: AdminProvMangeControllerType,
+    controller: AdminProviderManagementController,
     adminAuthMiddleware: AdminAuthMiddleware
 ): Router => {
     const router = Router();
 
     router.use(adminAuthMiddleware.execute);
 
-    router.get(ROUTES.GET_PROVIDERS, controllers.fetchProvidersController.fetchProviders);
+    router.get(ROUTES.GET_PROVIDERS, controller.fetchProviders);
     router.route(ROUTES.PROVIDER)
-        .get(controllers.getProviderController.getProvider)
-        .patch(controllers.updateProviderController.updateProvider);
-    router.get(ROUTES.GET_DOCUMENTS, controllers.getDocumentsController.getDocuments);
-    router.patch(ROUTES.GET_DOCUMENT, controllers.updateDocumentController.updateDocument);
-    router.patch(ROUTES.UPDATE_PROVIDER_STATUS, controllers.updateProviderStatusController.updateProvider);
+        .get(controller.getProvider)
+        .patch(controller.updateProvider);
+    router.get(ROUTES.GET_DOCUMENTS, controller.getDocuments);
+    router.patch(ROUTES.GET_DOCUMENT, controller.updateDocument);
+    router.patch(ROUTES.UPDATE_PROVIDER_STATUS, controller.updateProviderStatus);
 
-    router.get(ROUTES.PROVIDER_SERVICES, controllers.getProviderServicesController.getServices);
-    router.get(ROUTES.PROVIDER_METRICS, controllers.getProviderMetricsController.getMetrics);
+    router.get(ROUTES.PROVIDER_SERVICES, controller.getServices);
+    router.get(ROUTES.PROVIDER_METRICS, controller.getMetrics);
     router.patch(
         ROUTES.PROVIDER_SERVICE_BY_ID,
         validate(adminUpdateProviderServiceSchema),
-        controllers.updateProviderServiceController.updateService
+        controller.updateService
     );
     router.patch(
         ROUTES.BLOCK_PROVIDER_SERVICE,
         validate(blockProviderServiceSchema),
-        controllers.blockProviderServiceController.blockService
+        controller.blockService
     );
     router.patch(
         ROUTES.UNBLOCK_PROVIDER_SERVICE,
-        controllers.unblockProviderServiceController.unblockService
+        controller.unblockService
     );
 
     return router;
