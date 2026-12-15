@@ -16,19 +16,18 @@ export interface ResolvedOrderCommission {
 }
 
 export class OrderCommissionResolver {
-    public static async resolveForFee(
+    public static async resolveProviderAccount(
         order: IOrder,
-        feeAmount: number,
-        categoryRepository: ICategoryRepository,
-        serviceRequestRepository: IServiceRequestRepository,
         providerRepository: IProviderRepository
-    ): Promise<ResolvedOrderCommission> {
-        const providerId = (order.providerId as any)?._id?.toString() || order.providerId?.toString();
-        if (!providerId) {
+    ): Promise<{ provider: Awaited<ReturnType<IProviderRepository["findById"]>> & {}; providerId: string; providerUserId: string }> {
+        const rawProviderId = (order.providerId as any)?._id?.toString() || order.providerId?.toString();
+        if (!rawProviderId) {
             throw new BadRequestError("Order is missing provider reference");
         }
 
-        const provider = await providerRepository.findById(providerId);
+        const provider =
+            (await providerRepository.findById(rawProviderId)) ||
+            (await providerRepository.findByUserId?.(rawProviderId));
         if (!provider) {
             throw new NotFoundError("Provider not found");
         }
@@ -37,6 +36,23 @@ export class OrderCommissionResolver {
         if (!providerUserId) {
             throw new NotFoundError("Provider user account not found");
         }
+
+        return {
+            provider,
+            providerId: provider.id || rawProviderId,
+            providerUserId,
+        };
+    }
+
+    public static async resolveForFee(
+        order: IOrder,
+        feeAmount: number,
+        categoryRepository: ICategoryRepository,
+        serviceRequestRepository: IServiceRequestRepository,
+        providerRepository: IProviderRepository
+    ): Promise<ResolvedOrderCommission> {
+        const { provider, providerId, providerUserId } =
+            await OrderCommissionResolver.resolveProviderAccount(order, providerRepository);
 
         let categoryId: string | undefined;
         let categoryName = "Service";
@@ -87,20 +103,8 @@ export class OrderCommissionResolver {
         quoteRepository?: IQuoteRepository
     ): Promise<ResolvedOrderCommission> {
         // 1. Resolve Provider
-        const providerId = (order.providerId as any)?._id?.toString() || order.providerId?.toString();
-        if (!providerId) {
-            throw new BadRequestError("Order is missing provider reference");
-        }
-
-        const provider = await providerRepository.findById(providerId);
-        if (!provider) {
-            throw new NotFoundError("Provider not found");
-        }
-
-        const providerUserId = provider.userId?.toString();
-        if (!providerUserId) {
-            throw new NotFoundError("Provider user account not found");
-        }
+        const { provider, providerId, providerUserId } =
+            await OrderCommissionResolver.resolveProviderAccount(order, providerRepository);
 
         // 2. Resolve Category & Trusted Commission Percentage
         let categoryId: string | undefined;

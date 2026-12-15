@@ -71,6 +71,9 @@ export class GetPublicProviderProfileUsecase
 
         const categoryInfo = extractCategoryInfo(provider.serviceCategory);
         const providerObjectId = new mongoose.Types.ObjectId(provider.id);
+        const targetOrderProviderIds = mongoose.Types.ObjectId.isValid(provider.userId)
+            ? [providerObjectId, new mongoose.Types.ObjectId(provider.userId)]
+            : [providerObjectId];
 
         const hasValidQueryCoords =
             input.lng !== undefined &&
@@ -110,7 +113,7 @@ export class GetPublicProviderProfileUsecase
                 ? UserModel.findById(provider.userId).select("profilePhotoUrl name").lean()
                 : null,
             OrderModel.find({
-                providerId: providerObjectId,
+                providerId: { $in: targetOrderProviderIds },
                 "review.rating": { $exists: true, $ne: null },
             })
                 .sort({ "review.reviewedAt": -1, updatedAt: -1 })
@@ -119,7 +122,7 @@ export class GetPublicProviderProfileUsecase
                 .populate("requestId", "title")
                 .lean(),
             OrderModel.countDocuments({
-                providerId: providerObjectId,
+                providerId: { $in: targetOrderProviderIds },
                 status: OrderStatus.COMPLETED,
             }),
             this.providerRepository.findNearbyPublicProviders({

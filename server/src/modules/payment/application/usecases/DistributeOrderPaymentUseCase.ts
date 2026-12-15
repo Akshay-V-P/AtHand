@@ -89,20 +89,10 @@ export class DistributeOrderPaymentUseCase {
         }
 
         // 3. Resolve Provider
-        const providerId = (order.providerId as any)?._id?.toString() || order.providerId?.toString();
-        if (!providerId) {
-            throw new BadRequestError("Order is missing provider reference");
-        }
-
-        const provider = await this.providerRepository.findById(providerId);
-        if (!provider) {
-            throw new NotFoundError("Provider not found");
-        }
-
-        const providerUserId = provider.userId?.toString();
-        if (!providerUserId) {
-            throw new NotFoundError("Provider user account not found");
-        }
+        const { providerId, providerUserId } = await OrderCommissionResolver.resolveProviderAccount(
+            order,
+            this.providerRepository
+        );
 
         // 4. Resolve Commission Breakdown
         let breakdown: PaymentBreakdown;
