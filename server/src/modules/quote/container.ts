@@ -22,7 +22,7 @@ const createQuoteUseCase = new CreateQuoteUseCase(
     eventBus
 );
 const getQuoteUseCase = new GetQuoteUseCase(quoteRepository);
-const editQuoteUseCase = new EditQuoteUseCase(quoteRepository, serviceRequestRepository, eventBus);
+const editQuoteUseCase = new EditQuoteUseCase(quoteRepository, serviceRequestRepository, eventBus, providerRepository);
 const getProviderQuotesUseCase = new GetProviderQuotesUseCase(quoteRepository);
 const getQuotesByRequestIdUseCase = new GetQuotesByRequestIdUseCase(quoteRepository);
 

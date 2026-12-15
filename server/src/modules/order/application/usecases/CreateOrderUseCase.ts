@@ -58,25 +58,34 @@ export class CreateOrderUseCase {
             (serviceRequest.onSite ? ServiceMode.ONSITE : ServiceMode.WORKSHOP);
 
         const rawProviderId = (quote.providerId as any)?._id?.toString() || quote.providerId.toString();
+        let canonicalProviderId = rawProviderId;
         let travelApplicable = false;
         let snapshottedTravelFee = 0;
+
+        let resolvedProvider = null;
+        if (this.providerRepository) {
+            resolvedProvider =
+                (await this.providerRepository.findById(rawProviderId)) ||
+                (await this.providerRepository.findByUserId?.(rawProviderId)) ||
+                null;
+            if (resolvedProvider?.id) {
+                canonicalProviderId = resolvedProvider.id;
+            }
+        }
 
         if (mode === ServiceMode.ONSITE) {
             travelApplicable = true;
             if (this.providerRepository) {
-                const provider =
-                    (await this.providerRepository.findById(rawProviderId)) ||
-                    (await this.providerRepository.findByUserId(rawProviderId));
-                if (!provider) {
+                if (!resolvedProvider) {
                     throw new AppError("Provider not found", HttpStatus.NOT_FOUND);
                 }
-                if (!provider.offersOnsite || !(provider.travelFee > 0)) {
+                if (!resolvedProvider.offersOnsite || !(resolvedProvider.travelFee > 0)) {
                     throw new AppError(
                         "Provider has not configured a valid onsite travel fee for onsite bookings",
                         HttpStatus.BAD_REQUEST
                     );
                 }
-                snapshottedTravelFee = Math.round(provider.travelFee * 100) / 100;
+                snapshottedTravelFee = Math.round(resolvedProvider.travelFee * 100) / 100;
             } else if (typeof (quote.providerId as any)?.travelFee === "number") {
                 snapshottedTravelFee = Math.round((quote.providerId as any).travelFee * 100) / 100;
             }
@@ -110,7 +119,7 @@ export class CreateOrderUseCase {
             orderNumber,
             requestId: quote.requestId,
             quoteId: quote.id,
-            providerId: rawProviderId,
+            providerId: canonicalProviderId,
             customerId: data.customerId,
             serviceMode: mode,
             initialQuoteAmount: quote.estimatedTotal,

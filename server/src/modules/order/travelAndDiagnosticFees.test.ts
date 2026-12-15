@@ -29,6 +29,8 @@ import { Quote } from "../quote/domain/entities/Quote";
 import { QuoteStatus } from "../quote/domain/enums/QuoteStatus";
 import { IQuoteRepository } from "../quote/domain/interfaces/IQuoteRepository";
 import { CreateQuoteUseCase } from "../quote/application/usecases/CreateQuoteUseCase";
+import { EditQuoteUseCase } from "../quote/application/usecases/EditQuoteUseCase";
+import { QuoteController } from "../quote/presentation/controllers/QuoteController";
 
 import { IOrder } from "./domain/entities/OrderEntity";
 import { OrderStatus } from "./domain/enums/OrderStatus";
@@ -1630,5 +1632,201 @@ describe("Provider Travel Fees & Conditional Diagnostic Fees End-to-End Suite", 
         const provWalletAfterWebhook = await h.walletRepo.findByUserAndType("prov_user_6", WalletType.PROVIDER);
         assert.strictEqual(provWalletAfterWebhook!.balance, 495);
         assert.strictEqual(h.ledgerRepo.items.length, 2); // TRAVEL_FEE + DIAGNOSTIC_FEE
+    });
+
+    test("7. Provider ID canonicalization across Quote -> Order and legacy User._id fallback", async () => {
+        const h = buildHarness();
+        const cat = await h.createCategory.execute({
+            name: "Audio",
+            description: "Speakers & Amps",
+            commissionPercentage: 10,
+            slug: "audio",
+            icon: "speaker",
+        });
+        const prov = await h.providerRepo.save(
+            new Provider(
+                "prov_user_7",
+                "SoundLab",
+                "Kiran",
+                "9555555555",
+                "k@soundlab.com",
+                cat.id!,
+                {
+                    address: { street: "5th Main", city: "BLR", district: "BLR", state: "KA", pincode: "560005" },
+                    coordinates: { type: "Point", coordinates: [77.6, 12.9] },
+                },
+                15,
+                ProviderStatus.ACTIVE,
+                undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+                true,
+                150,
+                250
+            )
+        );
+        await h.walletRepo.create({
+            userId: "prov_user_7",
+            type: WalletType.PROVIDER,
+            balance: 0,
+            currency: "INR",
+            status: WalletStatus.ACTIVE,
+        });
+
+        // 1. QuoteController.create prefers req.provider.id over req.user.id
+        let capturedControllerProviderId: string | undefined;
+        const quoteController = new QuoteController(
+            {
+                execute: async (dto: any) => {
+                    capturedControllerProviderId = dto.providerId;
+                    return { id: "q_ctrl" } as any;
+                },
+            } as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any
+        );
+        await quoteController.create(
+            {
+                user: { id: "prov_user_7" },
+                provider: { id: prov.id! },
+                body: { requestId: "req_1" },
+            } as any,
+            { status: () => ({ json: () => {} }) } as any,
+            () => {}
+        );
+        assert.strictEqual(capturedControllerProviderId, prov.id);
+
+        // 2. CreateQuoteUseCase normalizes User._id -> canonical Provider._id
+        const reqWorkshop = await h.createServiceRequest.execute({
+            userId: "cust_7",
+            categoryId: cat.id!,
+            providerId: prov.id!,
+            address: sampleAddress,
+            title: "Amp repair",
+            description: "No output on right channel",
+            urgency: ServiceRequestUrgency.NORMAL,
+            onSite: false,
+            serviceMode: ServiceMode.WORKSHOP,
+        });
+        const normalizedQuote = await h.createQuote.execute({
+            requestId: reqWorkshop.id!,
+            providerId: "prov_user_7", // User._id passed instead of Provider._id
+            estimatedTotal: 1000,
+            laborCost: 400,
+            partsCost: 600,
+            estimatedRepairTime: "1 day",
+            technicalNotes: "Replace output transistor",
+            includeWarrenty: false,
+        });
+        assert.strictEqual(normalizedQuote.providerId, prov.id);
+
+        // 3. CreateOrderUseCase normalizes legacy Quote storing User._id -> canonical Provider._id (WORKSHOP)
+        const legacyWorkshopQuote = await h.quoteRepo.create(
+            new Quote(
+                reqWorkshop.id!,
+                "prov_user_7", // legacy User._id
+                1000,
+                400,
+                600,
+                "1 day",
+                "Legacy quote",
+                QuoteStatus.PENDING,
+                false
+            )
+        );
+        const editQuoteUseCase = new EditQuoteUseCase(h.quoteRepo, h.serviceRequestRepo, noopEventBus, h.providerRepo);
+        const editedLegacyQuote = await editQuoteUseCase.execute({
+            id: legacyWorkshopQuote.id!,
+            providerId: prov.id!, // Controller now passes Provider._id
+            estimatedTotal: 1100,
+            laborCost: 500,
+            partsCost: 600,
+        });
+        assert.strictEqual(editedLegacyQuote.estimatedTotal, 1100);
+
+        const reqWorkshop2 = await h.createServiceRequest.execute({
+            userId: "cust_7b",
+            categoryId: cat.id!,
+            address: sampleAddress,
+            title: "Mixer repair",
+            description: "Fader crackle",
+            urgency: ServiceRequestUrgency.NORMAL,
+            onSite: false,
+            serviceMode: ServiceMode.WORKSHOP,
+        });
+        const legacyQuote2 = await h.quoteRepo.create(
+            new Quote(
+                reqWorkshop2.id!,
+                "prov_user_7",
+                1200,
+                400,
+                800,
+                "1 day",
+                "Clean faders",
+                QuoteStatus.PENDING,
+                false
+            )
+        );
+        const workshopOrder = await h.createOrder.execute({
+            customerId: "cust_7b",
+            quoteId: legacyQuote2.id!,
+        });
+        assert.strictEqual(workshopOrder.providerId, prov.id);
+
+        // 4. DistributeOrderPaymentUseCase & OrderCommissionResolver resolve legacy unpopulated User._id orders
+        const legacyOrder = await h.orderRepo.create({
+            orderNumber: "REP-LEG-1",
+            requestId: reqWorkshop2.id!,
+            quoteId: legacyQuote2.id!,
+            providerId: "prov_user_7", // legacy User._id
+            customerId: "cust_7b",
+            serviceMode: ServiceMode.WORKSHOP,
+            initialQuoteAmount: 1000,
+            finalAmount: 1000,
+            isAmountRevised: false,
+            status: OrderStatus.WAITING_FOR_PAYMENT,
+            workStage: "TESTING" as any,
+            repairEstimate: {
+                items: [
+                    { title: "Parts", amount: 600, type: "PARTS" },
+                    { title: "Labour", amount: 400, type: "SERVICE" },
+                ],
+                partsCost: 600,
+                laborCost: 400,
+                totalAmount: 1000,
+                status: "APPROVED",
+            },
+        });
+        const distributed = await h.distributePayment.execute({
+            orderId: legacyOrder.id!,
+            paymentMethod: "WALLET",
+            chargeType: "ORDER_PAYMENT",
+        });
+        assert.strictEqual(distributed.ledger.providerId, prov.id);
+        assert.strictEqual(distributed.ledger.providerUserId, "prov_user_7");
+        assert.strictEqual(distributed.commissionAmount, 70); // 5% of 600 + 10% of 400
+        assert.strictEqual(distributed.providerEarnings, 930);
+
+        // 5. Truly missing providerId still rejects with expected message
+        const missingProvOrder = await h.orderRepo.create({
+            orderNumber: "REP-MISS-1",
+            requestId: reqWorkshop2.id!,
+            quoteId: legacyQuote2.id!,
+            providerId: "" as any,
+            customerId: "cust_7b",
+            serviceMode: ServiceMode.WORKSHOP,
+            initialQuoteAmount: 500,
+            finalAmount: 500,
+            isAmountRevised: false,
+            status: OrderStatus.WAITING_FOR_PAYMENT,
+            workStage: "TESTING" as any,
+        });
+        await assert.rejects(
+            h.distributePayment.execute({
+                orderId: missingProvOrder.id!,
+                paymentMethod: "WALLET",
+            }),
+            /Order is missing provider reference/
+        );
     });
 });

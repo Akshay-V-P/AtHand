@@ -102,6 +102,48 @@ export class OrderRepository {
         }
         return targetProviderIds;
     }
+
+    private async resolveLegacyProviders(docs: any[], projection?: string): Promise<Map<string, any>> {
+        const resolvedByDocId = new Map<string, any>();
+        const missingUserIds = Array.from(
+            new Set(
+                docs
+                    .filter((doc) => doc && !doc.providerId && doc.populated?.("providerId"))
+                    .map((doc) => doc.populated("providerId").toString())
+                    .filter((id) => mongoose.isValidObjectId(id))
+            )
+        );
+        if (missingUserIds.length === 0) return resolvedByDocId;
+
+        const query = ProviderModel.find({
+            userId: { $in: missingUserIds.map((id) => new mongoose.Types.ObjectId(id)) },
+        });
+        if (projection) {
+            query.select(projection);
+        }
+        const providers = await query.exec();
+        const byUserId = new Map<string, any>();
+        for (const provider of providers) {
+            if (provider.userId) {
+                byUserId.set(provider.userId.toString(), provider);
+            }
+        }
+
+        for (const doc of docs) {
+            if (doc && !doc.providerId && doc.populated?.("providerId")) {
+                const rawId = doc.populated("providerId").toString();
+                resolvedByDocId.set(doc._id.toString(), byUserId.get(rawId) ?? rawId);
+            }
+        }
+        return resolvedByDocId;
+    }
+
+    private async mapOrderDoc(doc: any | null, projection?: string): Promise<IOrder | null> {
+        if (!doc) return null;
+        const legacyProviders = await this.resolveLegacyProviders([doc], projection);
+        return this.mapToEntity(doc, legacyProviders.get(doc._id.toString()));
+    }
+
     async create(orderData: Partial<IOrder>): Promise<IOrder> {
         const order = new OrderModel(orderData);
         const savedOrder = await order.save();
@@ -114,7 +156,7 @@ export class OrderRepository {
             .populate('providerId')
             .populate('customerId')
             .exec();
-        return order ? this.mapToEntity(order) : null;
+        return this.mapOrderDoc(order);
     }
 
     async findByRequestId(requestId: string): Promise<IOrder | null> {
@@ -123,7 +165,7 @@ export class OrderRepository {
             .populate('providerId')
             .populate('customerId')
             .exec();
-        return order ? this.mapToEntity(order) : null;
+        return this.mapOrderDoc(order);
     }
 
     async findByCustomerId(
@@ -168,8 +210,13 @@ export class OrderRepository {
             OrderModel.countDocuments(query)
         ]);
 
+        const legacyProviders = await this.resolveLegacyProviders(
+            orders,
+            'businessName location averageRating totalReviews'
+        );
+
         return {
-            data: orders.map(o => this.mapToEntity(o)),
+            data: orders.map(o => this.mapToEntity(o, legacyProviders.get(o._id.toString()))),
             total
         };
     }
@@ -195,8 +242,10 @@ export class OrderRepository {
             OrderModel.countDocuments(query)
         ]);
 
+        const legacyProviders = await this.resolveLegacyProviders(orders);
+
         return {
-            items: orders.map(o => this.mapToEntity(o)),
+            items: orders.map(o => this.mapToEntity(o, legacyProviders.get(o._id.toString()))),
             totalItems: total,
             page,
             limit,
@@ -215,7 +264,7 @@ export class OrderRepository {
             .populate('customerId')
             .exec();
 
-        return updated ? this.mapToEntity(updated) : null;
+        return this.mapOrderDoc(updated);
     }
 
     async replyToReview(orderId: string, reply: IOrderReviewReply): Promise<IOrder | null> {
@@ -229,7 +278,7 @@ export class OrderRepository {
             .populate('customerId')
             .exec();
 
-        return updated ? this.mapToEntity(updated) : null;
+        return this.mapOrderDoc(updated);
     }
 
     async findProviderReviews(
@@ -387,13 +436,14 @@ export class OrderRepository {
         };
     }
 
-    private mapToEntity(doc: any): IOrder {
+    private mapToEntity(doc: any, providerOverride?: any): IOrder {
+        const resolvedProvider = doc.providerId ?? providerOverride;
         return {
             id: doc._id.toString(),
             orderNumber: doc.orderNumber || `REP-${doc._id.toString().slice(-4).toUpperCase()}`,
             requestId: doc.requestId?._id ? doc.requestId : doc.requestId?.toString(),
             quoteId: doc.quoteId?._id ? doc.quoteId : doc.quoteId?.toString(),
-            providerId: doc.providerId?._id ? doc.providerId : doc.providerId?.toString(),
+            providerId: resolvedProvider?._id ? resolvedProvider : resolvedProvider?.toString(),
             customerId: doc.customerId?._id ? doc.customerId : doc.customerId?.toString(),
             serviceMode: doc.serviceMode,
             initialQuoteAmount: doc.initialQuoteAmount,

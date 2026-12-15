@@ -4,6 +4,7 @@ import { Quote } from "../../domain/entities/Quote";
 import { IQuoteRepository } from "../../domain/interfaces/IQuoteRepository";
 import { QuoteStatus } from "../../domain/enums/QuoteStatus";
 import { IServiceRequestRepository } from "../../../service-request/domain/repositories/IServiceRequestRepository";
+import { IProviderRepository } from "../../../provider/domain/repositories/IProviderRepository";
 import { IEventBus } from "../../../../shared/events/IEventBus";
 import { EVENT_TYPES } from "../../../../shared/events/EventTypes";
 import { OrderStatusEvent, QuoteSyncEvent } from "../../../../shared/events/EventPayloads";
@@ -14,7 +15,8 @@ export class EditQuoteUseCase implements IUsecase<EditQuoteDto, Quote> {
     constructor(
         private quoteRepository: IQuoteRepository,
         private readonly serviceRequestRepository?: IServiceRequestRepository,
-        private readonly eventBus?: IEventBus
+        private readonly eventBus?: IEventBus,
+        private readonly providerRepository?: IProviderRepository
     ) { }
 
     async execute(dto: EditQuoteDto): Promise<Quote> {
@@ -24,7 +26,24 @@ export class EditQuoteUseCase implements IUsecase<EditQuoteDto, Quote> {
             throw new Error("Quote not found");
         }
 
-        if (existingQuote.providerId.toString() !== dto.providerId) {
+        const existingProviderId = extractEntityId(existingQuote.providerId);
+        let isAuthorized = existingProviderId === dto.providerId;
+
+        // Support both canonical Provider._id and legacy User._id stored on existing quotes
+        if (!isAuthorized && this.providerRepository && dto.providerId) {
+            const actorProvider =
+                (await this.providerRepository.findById(dto.providerId)) ||
+                (await this.providerRepository.findByUserId?.(dto.providerId));
+            if (
+                actorProvider &&
+                (existingProviderId === actorProvider.id ||
+                    existingProviderId === actorProvider.userId?.toString())
+            ) {
+                isAuthorized = true;
+            }
+        }
+
+        if (!isAuthorized) {
             throw new Error("Not authorized to edit this quote");
         }
 

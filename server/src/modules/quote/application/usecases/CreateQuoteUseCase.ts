@@ -54,11 +54,14 @@ export class CreateQuoteUseCase implements IUsecase<CreateQuoteDto, Quote> {
             );
         }
 
+        const canonicalProviderId = provider.id || dto.providerId;
+
         if (serviceRequest.providerId) {
             const targetProviderId = serviceRequest.providerId.toString();
             const isTargetProvider =
                 targetProviderId === dto.providerId.toString() ||
-                Boolean(provider.id && provider.id.toString() === targetProviderId);
+                targetProviderId === canonicalProviderId.toString() ||
+                targetProviderId === provider.userId?.toString();
 
             if (!isTargetProvider) {
                 throw new UnauthorizedError("This service request was sent exclusively to another provider");
@@ -67,7 +70,7 @@ export class CreateQuoteUseCase implements IUsecase<CreateQuoteDto, Quote> {
 
         const quote = new Quote(
             dto.requestId,
-            dto.providerId,
+            canonicalProviderId,
             dto.estimatedTotal,
             dto.laborCost,
             dto.partsCost,

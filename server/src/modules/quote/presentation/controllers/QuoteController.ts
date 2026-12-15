@@ -17,7 +17,7 @@ export class QuoteController {
 
     create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const providerId = (req as any).user?.id || req.body.providerId;
+            const providerId = req.provider?.id || (req as any).user?.id || req.body.providerId;
             const dto: CreateQuoteDto = { ...req.body, providerId };
 
             const result = await this.createQuoteUseCase.execute(dto);
@@ -38,7 +38,7 @@ export class QuoteController {
 
     edit = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const providerId = (req as any).user?.id || req.body.providerId;
+            const providerId = req.provider?.id || (req as any).user?.id || req.body.providerId;
             const dto: EditQuoteDto = { ...req.body, id: req.params.id as string, providerId };
 
             const result = await this.editQuoteUseCase.execute(dto);
