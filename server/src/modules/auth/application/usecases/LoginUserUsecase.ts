@@ -28,6 +28,8 @@ export class LoginUserUsecase implements IUsecase<LoginDto, LoginResponseDto>{
         if (user.status === UserStatus.BLOCKED) throw new UnauthorizedError("User blocked")
         
         if (!user.isVerified) throw new UnauthorizedError("Account verification required") // checking is verified
+
+        if(!user.password) throw new BadRequestError("Please login using another method")
         
         const matchPassword = await this.passwordService.compare(dto.password, user.password!)
         if (!matchPassword) throw new BadRequestError("Incorrect Password")
